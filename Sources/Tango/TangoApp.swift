@@ -25,8 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApplication.shared.setActivationPolicy(Prefs.shared.iconMode == 0 ? .regular : .accessory)
         HotkeyCenter.shared.action = { ScreenshotCoordinator.shared.startRegionCapture() }
         HotkeyCenter.shared.update(combo: Prefs.shared.screenshotKey, enabled: Prefs.shared.screenshotEnabled)
-        SmoothScrollEngine.shared.setEnabled(Prefs.shared.smoothScroll)
-        ShakeFocusController.shared.setEnabled(Prefs.shared.shakeFocus)
+        // 范围收敛：平滑滚动 / 摇动聚焦 / Dock 预览 / ⌘Tab 预览暂不启用（后续版本再决定）
         runSnapshotIfRequested()
     }
 

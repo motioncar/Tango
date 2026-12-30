@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 菜单栏面板：字距品牌头 + 状态点、行尾箭头、胶囊分段、自定义刻度滑块
+/// 菜单栏面板：字距品牌头 + 状态点、截屏入口、防休眠滑块、关于/退出
 struct MenuPanel: View {
     @ObservedObject var prefs = Prefs.shared
     @ObservedObject var awake = KeepAwakeController.shared
@@ -20,37 +20,10 @@ struct MenuPanel: View {
             Divider()
 
             row(label: "打开 Tango") { openSettings() }
-            row(label: "截取屏幕", trailing: Text(prefs.screenshotKey).font(Type.caption.weight(.medium)).foregroundStyle(Ink.accent)) {
+            row(label: "截取屏幕", trailing: Text(prefs.screenshotKey)
+                .font(Type.caption.weight(.medium))
+                .foregroundStyle(Ink.accentText)) {
                 ScreenshotCoordinator.shared.startRegionCapture()
-            }
-
-            Divider()
-
-            // 窗口与 Dock：状态点行（chevron 进入设置）
-            HStack(spacing: Space.xs) {
-                Text("窗口与 Dock")
-                Spacer()
-                ForEach(0..<2, id: \.self) { i in
-                    Circle()
-                        .fill([prefs.shakeFocus, prefs.revealDelay != 2 || prefs.slideAnim != 2][i]
-                              ? Ink.accent : Ink.dotOff)
-                        .frame(width: Icon.dotSm, height: Icon.dotSm)
-                }
-                Image(systemName: "chevron.right")
-                    .font(Type.caption2)
-                    .foregroundStyle(.tertiary)
-            }
-            .contentShape(Rectangle())
-            .onTapGesture { openSettings() }
-
-            // 滚动：胶囊分段
-            HStack {
-                Text("滚动")
-                Spacer()
-                HStack(spacing: Space.xs) {
-                    capsule("平滑", prefs.smoothScroll) { prefs.smoothScroll.toggle(); SmoothScrollEngine.shared.setEnabled(prefs.smoothScroll) }
-                    capsule("反转", prefs.reverseScroll) { prefs.reverseScroll.toggle() }
-                }
             }
 
             Divider()
@@ -61,7 +34,7 @@ struct MenuPanel: View {
                 Spacer()
                 Text(awake.isOn ? "已开启" : "未开启")
                     .font(Type.caption)
-                    .foregroundStyle(awake.isOn ? Ink.accent : .secondary)
+                    .foregroundStyle(awake.isOn ? Ink.accentText : .secondary)
                 Image(systemName: "chevron.right")
                     .font(Type.caption2)
                     .foregroundStyle(.tertiary)
@@ -135,23 +108,5 @@ struct MenuPanel: View {
         }
         .contentShape(Rectangle())
         .onTapGesture(perform: action)
-    }
-
-    private func capsule(_ label: String, _ on: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: Space.xs) {
-                Circle()
-                    .fill(on ? Ink.accent : Color.clear)
-                    .overlay(Circle().strokeBorder(on ? Ink.accent : Ink.dotOff, lineWidth: Stroke.hairline))
-                    .frame(width: Icon.dotSm, height: Icon.dotSm)
-                Text(label).font(Type.caption)
-            }
-            .padding(.horizontal, Space.sm)
-            .padding(.vertical, Space.xs)
-            .background(
-                Capsule().fill(on ? Ink.accentBG : Ink.controlBG)
-            )
-        }
-        .buttonStyle(.plain)
     }
 }
