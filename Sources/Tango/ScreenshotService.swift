@@ -377,9 +377,9 @@ final class SelectionView: NSView {
         // 2. 整屏压暗
         NSColor.black.withAlphaComponent(0.28).setFill()
         bounds.fill()
-        // 3. 未拖拽时：悬停窗口高亮
+        // 3. 未拖拽时：悬停窗口高亮（裁切到窗口矩形再按原尺寸重画，不能整图拉伸进矩形）
         if dragStart == nil, let hi = hoverIndex, let t = targets[safe: hi] {
-            frozenImage.draw(in: t.rect)
+            drawBrightRegion(t.rect)
             Brand.orangeNS.setStroke()
             let border = NSBezierPath(rect: t.rect.insetBy(dx: -1, dy: -1))
             border.lineWidth = 2.5
@@ -397,7 +397,7 @@ final class SelectionView: NSView {
         }
         // 4. 拖拽选区：选区内画亮 + 边框 + 尺寸角标
         if !currentRect.isEmpty {
-            frozenImage.draw(in: currentRect)
+            drawBrightRegion(currentRect)
             Brand.orangeNS.setStroke()
             let border = NSBezierPath(rect: currentRect.insetBy(dx: -0.5, dy: -0.5))
             border.lineWidth = 2
@@ -510,6 +510,17 @@ final class SelectionView: NSView {
         default:
             super.keyDown(with: event)
         }
+    }
+
+    /// 把冻结帧中 rect 区域按原尺寸重画亮（裁切后整幅绘制）。
+    /// 不能直接 frozenImage.draw(in: rect)：那会把整张图缩放/拉伸进 rect，
+    /// 导致选区内部出现“全屏画面被压扁”的错误显示。
+    private func drawBrightRegion(_ rect: CGRect) {
+        guard let ctx = NSGraphicsContext.current else { return }
+        ctx.saveGraphicsState()
+        NSBezierPath(rect: rect).addClip()
+        frozenImage.draw(in: bounds)
+        ctx.restoreGraphicsState()
     }
 
     private func finish(with rect: CGRect) {
