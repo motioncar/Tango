@@ -9,6 +9,11 @@ final class SystemStats: ObservableObject {
     @Published private(set) var memoryUsedGB: Double = 0
     @Published private(set) var memoryTotalGB: Double = 0
     @Published private(set) var swapUsedGB: Double = 0
+    /// 芯片温度（SMC Tp*z 传感器最大值，℃）；机型读不到时为 nil
+    @Published private(set) var chipTempMax: Double?
+
+    private var smc: SMCConnection?
+    private var tempKeys: [String] = []
 
     var thermalStateText: String {
         switch ProcessInfo.processInfo.thermalState {
@@ -35,6 +40,28 @@ final class SystemStats: ObservableObject {
         sampleCPU()
         sampleMemory()
         sampleSwap()
+        sampleTemperature()
+    }
+
+    /// 芯片温度：首次枚举 SMC 键里的 Tp*z（性能核/簇温），读 float 取最大值
+    private func sampleTemperature() {
+        if smc == nil { smc = SMCConnection.open() }
+        guard let smc else { return }
+        if tempKeys.isEmpty {
+            guard let count = smc.keyCount() else { return }
+            var keys: [String] = []
+            for i in 0..<count {
+                guard let k = smc.keyName(at: i) else { continue }
+                if k.hasPrefix("Tp") && k.hasSuffix("z") { keys.append(k) }
+            }
+            tempKeys = keys
+        }
+        guard !tempKeys.isEmpty else { return }
+        var maxV: Float = -1
+        for k in tempKeys {
+            if let v = smc.readFloat(k), v > 20, v < 115 { maxV = max(maxV, v) }
+        }
+        chipTempMax = maxV > 0 ? Double(maxV) : nil
     }
 
     private func sampleCPU() {

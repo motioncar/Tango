@@ -19,7 +19,7 @@ struct SectionTitle: View {
     init(_ text: String) { self.text = text }
     var body: some View {
         Text(text)
-            .font(Type.caption2.weight(.bold))
+            .font(.custom("Instrument Sans", size: 10).weight(.bold))
             .tracking(Type.trackingLabel)
             .foregroundStyle(Ink.textSecondary)
     }

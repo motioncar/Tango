@@ -22,6 +22,7 @@ struct TangoApp: App {
 /// 默认菜单栏应用；偏好切到 Dock 时改为 regular；启动各功能引擎
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        FontRegistrar.registerBundledFonts()
         NSApplication.shared.setActivationPolicy(Prefs.shared.iconMode == 0 ? .regular : .accessory)
         HotkeyCenter.shared.action = { ScreenshotCoordinator.shared.startRegionCapture() }
         HotkeyCenter.shared.update(combo: Prefs.shared.screenshotKey, enabled: Prefs.shared.screenshotEnabled)

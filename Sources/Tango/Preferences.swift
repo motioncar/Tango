@@ -1,6 +1,14 @@
 import Combine
 import Foundation
 
+/// 防休眠自动化的单个 App 配置
+struct AutomationItem: Codable, Identifiable, Equatable {
+    var bundleID: String
+    var display: Bool = true    // 该 App 运行时是否保持屏幕常亮
+    var duration: Int = 8       // Prefs.awakeDurationLabels 下标
+    var id: String { bundleID }
+}
+
 /// 全局偏好：UserDefaults 持久化，UI 与功能模块都绑定这里
 final class Prefs: ObservableObject {
     static let shared = Prefs()
@@ -43,7 +51,11 @@ final class Prefs: ObservableObject {
     @Published var stopOnLowBattery: Bool { didSet { d.set(stopOnLowBattery, forKey: "awake.stopLowBattery") } }
     @Published var lidKeepAwake: Bool { didSet { d.set(lidKeepAwake, forKey: "awake.lid") } }
     @Published var lidKeepDisplay: Bool { didSet { d.set(lidKeepDisplay, forKey: "awake.lidDisplay") } }
-    @Published var automationApps: [String] { didSet { d.set(automationApps, forKey: "awake.automationApps") } } // bundle id 列表
+    @Published var automationItems: [AutomationItem] {
+        didSet {
+            if let data = try? JSONEncoder().encode(automationItems) { d.set(data, forKey: "awake.automationItems") }
+        }
+    }
 
     // 通用
     @Published var language: Int { didSet { d.set(language, forKey: "app.language") } }
@@ -67,9 +79,8 @@ final class Prefs: ObservableObject {
             "scroll.hModifier": 1, "scroll.pModifier": 3,
             "shot.enabled": true, "shot.hotkey": "⇧⌘S", "shot.editAfter": true,
             "shot.saveFolder": NSHomeDirectory() + "/Desktop", "shot.pinCloseAnim": 0,
-            "awake.on": false, "awake.duration": 4, "awake.display": true,
+            "awake.on": false, "awake.duration": 8, "awake.display": true,
             "awake.stopLowBattery": false, "awake.lid": false, "awake.lidDisplay": false,
-            "awake.automationApps": [String](),
             "app.language": 0, "app.launchAtLogin": true, "app.iconMode": 1,
             "app.previewAnim": true, "app.uiSound": 2, "app.autoUpdate": true,
             "app.updatePolicy": 0,
@@ -107,7 +118,13 @@ final class Prefs: ObservableObject {
         stopOnLowBattery = d.bool(forKey: "awake.stopLowBattery")
         lidKeepAwake = d.bool(forKey: "awake.lid")
         lidKeepDisplay = d.bool(forKey: "awake.lidDisplay")
-        automationApps = d.stringArray(forKey: "awake.automationApps") ?? []
+        if let data = d.data(forKey: "awake.automationItems"),
+           let items = try? JSONDecoder().decode([AutomationItem].self, from: data) {
+            automationItems = items
+        } else {
+            // 旧版只存了 bundle id 数组，迁移成默认配置
+            automationItems = (d.stringArray(forKey: "awake.automationApps") ?? []).map { AutomationItem(bundleID: $0) }
+        }
         // 通用
         language = d.integer(forKey: "app.language")
         launchAtLogin = d.bool(forKey: "app.launchAtLogin")
@@ -120,6 +137,7 @@ final class Prefs: ObservableObject {
 
     // MARK: - 防休眠时长档位（滑块刻度 0/2h/4h/8h/∞）
 
-    static let awakeDurationLabels = ["0", "2小时", "4小时", "8小时", "∞"]
-    static let awakeDurationSeconds: [TimeInterval?] = [nil, 7200, 14400, 28800, nil]
+    static let awakeDurationLabels = ["关", "5 分钟", "15 分钟", "30 分钟", "1 小时", "2 小时", "4 小时", "8 小时", "∞"]
+    static let awakeDurationSeconds: [TimeInterval?] = [nil, 300, 900, 1800, 3600, 7200, 14400, 28800, nil]
+    static let awakeDefaultDurationIndex = 8 // 默认 ∞
 }

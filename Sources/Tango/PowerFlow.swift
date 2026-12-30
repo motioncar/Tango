@@ -1,6 +1,43 @@
 import Foundation
 import IOKit
 
+/// 外接 USB 设备（USB-C 口供电/连接的设备；仅名称与速度可靠，功率暂不可得）
+struct ExternalDevice: Equatable {
+    let name: String
+    let speed: String?
+}
+
+enum USBDevices {
+    static func list() -> [ExternalDevice] {
+        var out: [ExternalDevice] = []
+        var iter: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOUSBHostDevice"), &iter) == KERN_SUCCESS else { return [] }
+        defer { IOObjectRelease(iter) }
+        var service = IOIteratorNext(iter)
+        while service != 0 {
+            defer { IOObjectRelease(service); service = IOIteratorNext(iter) }
+            var propsRef: Unmanaged<CFMutableDictionary>?
+            guard IORegistryEntryCreateCFProperties(service, &propsRef, kCFAllocatorDefault, 0) == KERN_SUCCESS,
+                  let d = propsRef?.takeRetainedValue() as? [String: Any] else { continue }
+            let name = (d["USB Product Name"] as? String) ?? ""
+            guard !name.isEmpty, !name.lowercased().contains("hub") else { continue }
+            let speedCode = (d["Device Speed"] as? NSNumber)?.intValue ?? -1
+            let speed: String?
+            switch speedCode {
+            case 0: speed = "1.5 Mbps"
+            case 1: speed = "12 Mbps"
+            case 2: speed = "480 Mbps"
+            case 3: speed = "5 Gbps"
+            case 4: speed = "10 Gbps"
+            case 5: speed = "20 Gbps"
+            default: speed = nil
+            }
+            out.append(ExternalDevice(name: name, speed: speed))
+        }
+        return out
+    }
+}
+
 /// 一次电源遥测快照（数据全部来自 IORegistry 的 AppleSmartBattery，无需特权）
 struct PowerReading: Equatable {
     var available = false
@@ -30,6 +67,7 @@ struct PowerReading: Equatable {
     var designCapacity: Int?       // mAh
     var rawMaxCapacity: Int?       // mAh（AppleRawMaxCapacity）
     var temperatureC: Double?
+    var externalDevices: [ExternalDevice] = []
 
     /// 健康度：AppleRawMaxCapacity / DesignCapacity
     var healthPercent: Int? {
@@ -69,6 +107,8 @@ enum PowerReader {
         r.designCapacity = intValue(d["DesignCapacity"])
         r.rawMaxCapacity = intValue(d["AppleRawMaxCapacity"])
         if let t = intValue(d["Temperature"]) { r.temperatureC = Double(t) / 100 }
+
+        r.externalDevices = USBDevices.list()
 
         // 适配器（含 PD 档位）
         if let ad = d["AdapterDetails"] as? [String: Any] {
