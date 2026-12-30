@@ -8,6 +8,7 @@ enum ToolKind: String, CaseIterable {
     case arrow = "箭头"
     case pen = "画笔"
     case text = "文字"
+    case number = "序号"
     case mosaic = "马赛克"
 }
 
@@ -17,6 +18,7 @@ struct Annotation {
         case arrow(CGPoint, CGPoint)
         case pen([NSPoint])
         case text(String, CGPoint)
+        case number(Int, CGPoint)
         case mosaic(CGRect)
     }
     var shape: Shape
@@ -39,6 +41,14 @@ final class EditorModel: ObservableObject {
 
     var imageSize: NSSize { image.size }
     var pixelScale: CGFloat { image.size.width > 0 ? CGFloat(cg.width) / image.size.width : 1 }
+
+    /// 下一个序号（已有序号数 + 1）
+    var nextNumber: Int {
+        annotations.reduce(0) { acc, a in
+            if case .number = a.shape { return acc + 1 }
+            return acc
+        } + 1
+    }
 
     func undo() {
         guard !annotations.isEmpty else { return }
@@ -85,6 +95,19 @@ enum Renderer {
                 if first { path.move(to: p); first = false } else { path.line(to: p) }
             }
             stroke(path, color: a.color, width: a.width)
+        case .number(let n, let at):
+            // 序号徽章：实心圆 + 白色数字
+            let pt = flipPt(at, flipped: flipped, totalH: totalH)
+            let r = max(11, a.width * 2.6)
+            a.color.setFill()
+            NSBezierPath(ovalIn: NSRect(x: pt.x - r, y: pt.y - r, width: r * 2, height: r * 2)).fill()
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: NSFont.systemFont(ofSize: r * 1.15, weight: .bold),
+                .foregroundColor: NSColor.white,
+            ]
+            let str = "\(n)" as NSString
+            let sz = str.size(withAttributes: attrs)
+            str.draw(at: NSPoint(x: pt.x - sz.width / 2, y: pt.y - sz.height / 2), withAttributes: attrs)
         case .text(let s, let at):
             let fontSize = max(12, a.width * 4)
             let attrs: [NSAttributedString.Key: Any] = [
@@ -150,11 +173,23 @@ enum ScreenshotSaver {
         return rep
     }
 
+    /// 合成导出 PNG 数据（不落盘）
+    static func pngData(image: NSImage, cg: CGImage?, annotations: [Annotation] = []) -> Data? {
+        renderRep(image: image, cg: cg, annotations: annotations)?.representation(using: .png, properties: [:])
+    }
+
+    /// 仅写入系统剪贴板
+    static func copyToClipboard(png: Data) {
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.declareTypes([.png], owner: nil)
+        pb.setData(png, forType: .png)
+    }
+
     /// 保存 PNG 到偏好目录 + 复制到剪贴板，返回文件路径
     @discardableResult
     static func save(image: NSImage, cg: CGImage?, annotations: [Annotation] = []) -> String? {
-        guard let rep = renderRep(image: image, cg: cg, annotations: annotations),
-              let png = rep.representation(using: .png, properties: [:]) else { return nil }
+        guard let png = pngData(image: image, cg: cg, annotations: annotations) else { return nil }
         let df = DateFormatter()
         df.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
         let base = "Tango \(df.string(from: Date()))"
@@ -171,10 +206,7 @@ enum ScreenshotSaver {
         } catch {
             return nil
         }
-        let pb = NSPasteboard.general
-        pb.clearContents()
-        pb.declareTypes([.png], owner: nil)
-        pb.setData(png, forType: .png)
+        copyToClipboard(png: png)
         return url.path
     }
 }
@@ -368,6 +400,7 @@ struct EditorView: View {
         case .arrow: "arrow.up.right"
         case .pen: "scribble"
         case .text: "character.cursor.ibeam"
+        case .number: "1.circle"
         case .mosaic: "squareshape.split.3x3"
         }
     }
@@ -448,7 +481,7 @@ final class AnnotationCanvasView: NSView, NSTextFieldDelegate {
                 Renderer.draw(Annotation(shape: .pen(livePen), color: color, width: w),
                               source: model.cg, pixelScale: model.pixelScale, flipped: true, totalH: totalH)
             }
-        case .text:
+        case .text, .number:
             break
         }
     }
@@ -462,6 +495,10 @@ final class AnnotationCanvasView: NSView, NSTextFieldDelegate {
         switch model.tool {
         case .text:
             beginTextInput(at: ip)
+        case .number:
+            model.annotations.append(Annotation(shape: .number(model.nextNumber, ip),
+                                                color: model.color, width: model.strokeWidth))
+            needsDisplay = true
         default:
             dragStart = ip
             livePen = [ip]
@@ -480,7 +517,7 @@ final class AnnotationCanvasView: NSView, NSTextFieldDelegate {
             liveEnd = ip
         case .pen:
             livePen.append(ip)
-        case .text:
+        case .text, .number:
             break
         }
         needsDisplay = true
@@ -507,7 +544,7 @@ final class AnnotationCanvasView: NSView, NSTextFieldDelegate {
             if livePen.count > 1 {
                 model.annotations.append(Annotation(shape: .pen(livePen), color: color, width: w))
             }
-        case .text:
+        case .text, .number:
             break
         }
         dragStart = nil

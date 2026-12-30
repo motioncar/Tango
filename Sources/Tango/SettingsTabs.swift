@@ -51,7 +51,7 @@ struct ScreenshotTab: View {
                     .buttonStyle(.borderedProminent)
                     .tint(Ink.accent)
                 }
-                PrefRow(title: "截取后立即编辑") {
+                PrefRow(title: "截取后立即编辑", subtitle: "开：截完直接进标注编辑；关：复制到剪贴板并在右下角弹出卡片（复制/存储/编辑/钉图）。取景时按 5 可临时切换") {
                     Toggle("", isOn: $prefs.editAfterShot).labelsHidden()
                 }
                 PrefRow(title: "存储位置") {

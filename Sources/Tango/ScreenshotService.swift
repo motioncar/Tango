@@ -99,11 +99,18 @@ final class ScreenshotCoordinator: NSObject {
     /// 因缺权限中断的截图请求：用户去系统设置授权后，回到 App 自动续上/提示重启
     private var waitingForPermission = false
     private var openedSettings = false
+    /// 本次截图临时关闭「截取后立即编辑」（取景时按 5 切换）
+    private var tempNoEdit = false
+    /// 上次选区（供 R 重选上次区域）
+    private var lastRegion: (screenFrame: CGRect, rect: CGRect)?
+    var isTempNoEdit: Bool { tempNoEdit }
 
     var isEnabled: Bool { Prefs.shared.screenshotEnabled }
 
     func startRegionCapture() {
         guard isEnabled, overlays.isEmpty else { return }
+        tempNoEdit = false
+        ShotCardController.close()
         guard ScreenPermission.granted else {
             waitingForPermission = true
             ScreenPermission.request()
@@ -135,7 +142,19 @@ final class ScreenshotCoordinator: NSObject {
         }
     }
 
+    func toggleTempEdit() { tempNoEdit.toggle() }
+
+    func lastRegionRect(matching screenFrame: CGRect) -> CGRect? {
+        guard let l = lastRegion,
+              abs(l.screenFrame.minX - screenFrame.minX) < 1,
+              abs(l.screenFrame.minY - screenFrame.minY) < 1,
+              abs(l.screenFrame.width - screenFrame.width) < 1,
+              abs(l.screenFrame.height - screenFrame.height) < 1 else { return nil }
+        return l.rect
+    }
+
     fileprivate func overlayDidFinish(_ overlay: OverlayWindow, localRect: CGRect) {
+        lastRegion = (overlay.screenFrame, localRect)
         let cropped = overlay.crop(localRect)
         let pointSize = NSSize(width: localRect.width, height: localRect.height)
         cleanupOverlays()
@@ -180,10 +199,15 @@ final class ScreenshotCoordinator: NSObject {
     }
 
     private func deliver(_ image: NSImage, cg: CGImage) {
-        if Prefs.shared.editAfterShot {
+        // 立即编辑（可按 5 临时关闭）；关闭时：复制到剪贴板 + 右下角卡片（复制/存储/编辑/钉图）
+        let edit = tempNoEdit ? false : Prefs.shared.editAfterShot
+        if edit {
             AnnotationEditorController.open(image: image, cg: cg)
         } else {
-            _ = ScreenshotSaver.save(image: image, cg: cg)
+            if let png = ScreenshotSaver.pngData(image: image, cg: cg) {
+                ScreenshotSaver.copyToClipboard(png: png)
+            }
+            ShotCardController.show(image: image, cg: cg)
         }
     }
 
@@ -283,10 +307,12 @@ final class ScreenshotCoordinator: NSObject {
 
 final class OverlayWindow: NSWindow {
     var coordinator: ScreenshotCoordinator?
+    let screenFrame: CGRect
     private let frozen: CGImage
 
     init(screen: NSScreen, frozen: CGImage, targets: [(id: CGWindowID, rect: CGRect)]) {
         self.frozen = frozen
+        self.screenFrame = screen.frame
         super.init(contentRect: screen.frame, styleMask: .borderless,
                    backing: .buffered, defer: false)
         backgroundColor = .clear
@@ -334,6 +360,8 @@ final class SelectionView: NSView {
     private var dragStart: NSPoint?
     private var currentRect: CGRect = .zero
     private var mousePt: NSPoint?
+    /// 拖拽中按住 ⌘：慢速微调（位移按 1/4 映射）并持续显示放大镜
+    private var slowAdjusting = false
 
     init(frozen: CGImage, targets: [(id: CGWindowID, rect: CGRect)]) {
         // draw(in:) 会拉伸到目标矩形，size 仅作占位；裁剪用 crop() 按像素换算
@@ -392,8 +420,8 @@ final class SelectionView: NSView {
             border.lineWidth = 2.5
             border.stroke()
         }
-        // 3.5 空闲时：十字线 + 放大镜（对齐 Snipaste 体验；拖拽一开始即隐藏）
-        if dragStart == nil, let mp = mousePt {
+        // 3.5 空闲时或 ⌘ 慢速微调时：十字线 + 放大镜（普通拖拽中隐藏）
+        if (dragStart == nil || slowAdjusting), let mp = mousePt {
             NSColor.white.withAlphaComponent(0.35).setStroke()
             let cross = NSBezierPath()
             cross.move(to: NSPoint(x: 0, y: mp.y)); cross.line(to: NSPoint(x: bounds.maxX, y: mp.y))
@@ -430,7 +458,8 @@ final class SelectionView: NSView {
                 .font: NSFont.systemFont(ofSize: 15, weight: .medium),
                 .foregroundColor: NSColor.white,
             ]
-            let text = "拖拽选择区域 · 单击窗口截取该窗口 · 回车截全屏 · Esc 取消"
+            var text = "拖拽选择区域 · 单击窗口截取 · 回车全屏 · R 上次区域 · 5 不编辑 · ⌘ 慢速微调 · Esc 取消"
+            if windowRef?.coordinator?.isTempNoEdit == true { text += "（本次不编辑）" }
             let size = (text as NSString).size(withAttributes: attrs)
             let pt = NSPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2)
             NSColor.black.withAlphaComponent(0.5).setFill()
@@ -462,10 +491,16 @@ final class SelectionView: NSView {
 
     override func mouseDragged(with event: NSEvent) {
         guard let start = dragStart else { return }
-        var p = convert(event.locationInWindow, from: nil)
-        p.x = min(max(p.x, 0), bounds.width)
-        p.y = min(max(p.y, 0), bounds.height)
-        mousePt = p
+        var raw = convert(event.locationInWindow, from: nil)
+        raw.x = min(max(raw.x, 0), bounds.width)
+        raw.y = min(max(raw.y, 0), bounds.height)
+        mousePt = raw
+        slowAdjusting = event.modifierFlags.contains(.command)
+        var p = raw
+        if slowAdjusting {
+            // ⌘ 慢速微调：位移按 1/4 映射，便于精确对齐
+            p = NSPoint(x: start.x + (raw.x - start.x) * 0.25, y: start.y + (raw.y - start.y) * 0.25)
+        }
         if event.modifierFlags.contains(.shift) {
             // Shift：约束为正方形（取长边）
             let dx = p.x - start.x, dy = p.y - start.y
@@ -483,6 +518,7 @@ final class SelectionView: NSView {
         let rect = currentRect
         let hover = hoverIndex
         dragStart = nil
+        slowAdjusting = false
         currentRect = .zero
         needsDisplay = true
         if rect.width < 10 || rect.height < 10 {
@@ -508,6 +544,13 @@ final class SelectionView: NSView {
             finish(with: currentRect.isEmpty ? bounds : currentRect)
         case 51: // Backspace 清空当前选区
             currentRect = .zero
+            needsDisplay = true
+        case 15: // R：重选上次区域
+            if let sf = windowRef?.screenFrame, let r = windowRef?.coordinator?.lastRegionRect(matching: sf) {
+                finish(with: r)
+            }
+        case 23: // 5：本次截图临时关闭/恢复「立即编辑」
+            windowRef?.coordinator?.toggleTempEdit()
             needsDisplay = true
         case 123, 124, 125, 126: // 方向键微调选区（按住 Shift 每次 10pt）
             guard !currentRect.isEmpty else { return }

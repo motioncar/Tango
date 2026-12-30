@@ -124,3 +124,13 @@ enum Ink {
     static let dotOff = Color.secondary.opacity(0.35)     // 关闭态状态点
     static let borderSubtle = Color.secondary.opacity(0.25) // 引导线/弱描边
 }
+
+/// 截图右下角卡片（ShotCard）：尺寸 token（禁止魔法数字）
+enum ShotCard {
+    static let cardW: CGFloat = 344
+    static let cardH: CGFloat = 112
+    static let thumbW: CGFloat = 120
+    static let thumbH: CGFloat = 78
+    static let btnW: CGFloat = 40
+    static let autoDismiss: TimeInterval = 8
+}

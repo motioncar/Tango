@@ -42,7 +42,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HotkeyCenter.shared.update(combo: Prefs.shared.screenshotKey, enabled: Prefs.shared.screenshotEnabled)
         // 范围收敛：平滑滚动 / 摇动聚焦 / Dock 预览 / ⌘Tab 预览暂不启用（后续版本再决定）
         AwakeAutomation.shared.refresh()
+        runDebugSnapshotsIfRequested()
         runSnapshotIfRequested()
+    }
+
+    /// 自检钩子（仅环境变量开启时生效）：
+    ///   TANGO_SNAPSHOT_CARD=/path/card.png [TANGO_SNAPSHOT_CARD_SRC=/path/thumb.png]  导出 ShotCardView 渲染图
+    ///   TANGO_SNAPSHOT_NUMBER=/path/number.png  合成序号标注导出图（验证 Renderer.number）
+    private func runDebugSnapshotsIfRequested() {
+        let env = ProcessInfo.processInfo.environment
+        if let cardPath = env["TANGO_SNAPSHOT_CARD"] {
+            let img = NSImage(contentsOfFile: env["TANGO_SNAPSHOT_CARD_SRC"] ?? "") ?? NSImage(size: NSSize(width: 640, height: 400))
+            let host = NSHostingView(rootView: ShotCardView(image: img, onCopy: {}, onSave: {}, onEdit: {}, onPin: {}, onClose: {}))
+            host.frame = NSRect(x: 0, y: 0, width: ShotCard.cardW, height: ShotCard.cardH)
+            host.layoutSubtreeIfNeeded()
+            if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                host.cacheDisplay(in: host.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: cardPath))
+            }
+            exit(0)
+        }
+        if let renderPath = env["TANGO_SNAPSHOT_NUMBER"] {
+            let ptW: CGFloat = 400, ptH: CGFloat = 240
+            guard let cg = CGContext(data: nil, width: Int(ptW * 2), height: Int(ptH * 2),
+                                     bitsPerComponent: 8, bytesPerRow: 0,
+                                     space: CGColorSpaceCreateDeviceRGB(),
+                                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { exit(1) }
+            cg.setFillColor(NSColor(red: 0.93, green: 0.93, blue: 0.95, alpha: 1).cgColor)
+            cg.fill(CGRect(x: 0, y: 0, width: ptW * 2, height: ptH * 2))
+            guard let cgImg = cg.makeImage() else { exit(1) }
+            let img = NSImage(cgImage: cgImg, size: NSSize(width: ptW, height: ptH))
+            let anns: [Annotation] = [
+                Annotation(shape: .number(1, CGPoint(x: 60, y: 60)), color: .systemRed, width: 4),
+                Annotation(shape: .number(12, CGPoint(x: 170, y: 120)), color: .systemBlue, width: 4),
+                Annotation(shape: .rect(CGRect(x: 200, y: 40, width: 140, height: 90)), color: .systemRed, width: 4),
+            ]
+            if let data = ScreenshotSaver.pngData(image: img, cg: cgImg, annotations: anns) {
+                try? data.write(to: URL(fileURLWithPath: renderPath))
+            }
+            exit(0)
+        }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
