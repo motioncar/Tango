@@ -162,6 +162,21 @@ struct PowerHero: View {
                         .font(Hero.clockFont)
                         .foregroundStyle(Hero.dim)
                         .frame(width: Hero.colonWidth)
+                } else if let d = ch.wholeNumberValue {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: Radius.sm)
+                            .fill(
+                                LinearGradient(colors: [Hero.digitBGTop, Hero.digitBGBottom],
+                                               startPoint: .top, endPoint: .bottom)
+                            )
+                        ReelCell(digit: d, font: Hero.clockFont,
+                                 width: Hero.clockDigitWidth, height: Hero.clockDigitHeight, dim: 0.26)
+                    }
+                    .frame(width: Hero.clockDigitWidth, height: Hero.clockDigitHeight)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: Radius.sm)
+                            .strokeBorder(Hero.border, lineWidth: Stroke.hairline)
+                    )
                 } else {
                     ZStack {
                         RoundedRectangle(cornerRadius: Radius.sm)
@@ -172,7 +187,6 @@ struct PowerHero: View {
                         Text(String(ch))
                             .font(Hero.clockFont)
                             .foregroundStyle(Hero.text)
-                            .monospacedDigit()
                     }
                     .frame(width: Hero.clockDigitWidth, height: Hero.clockDigitHeight)
                     .overlay(
@@ -193,10 +207,8 @@ struct PowerHero: View {
                 HStack(alignment: .center, spacing: Space.md) {
                     VStack(alignment: .leading, spacing: Space.xxs) {
                         HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
-                            Text(watts(primaryWatts))
-                                .font(Hero.numberFont)
-                                .monospacedDigit()
-                                .foregroundStyle(Hero.text)
+                            ReelNumber(text: watts(primaryWatts), font: Hero.numberFont,
+                                       digitWidth: Hero.reelDigitW, digitHeight: Hero.reelDigitH, dim: 0.22)
                             Text("W")
                                 .font(Type.caption)
                                 .foregroundStyle(Hero.dim)
@@ -209,7 +221,7 @@ struct PowerHero: View {
                             .font(Type.caption)
                             .foregroundStyle(Hero.dim)
                             .lineLimit(1)
-                        flowDots
+                        FlowDots(forward: flow.reading.onAC)
                     }
                     .contentShape(Rectangle())
                     .onTapGesture { showCharger = true }
@@ -221,7 +233,8 @@ struct PowerHero: View {
                             .popover(isPresented: $showSystem, arrowEdge: .trailing) {
                                 DetailCard(title: "系统 · 芯片", rows: chipRows)
                             }
-                        nodeBox("电池", watts: batteryDisplayWatts, icon: "battery.75") { showBattery = true }
+                        nodeBox("电池", watts: batteryDisplayWatts, icon: "battery.75",
+                                progress: Double(flow.reading.percent ?? 0) / 100) { showBattery = true }
                             .popover(isPresented: $showBattery, arrowEdge: .trailing) {
                                 DetailCard(title: "电池", rows: batteryRows)
                             }
@@ -248,13 +261,13 @@ struct PowerHero: View {
     private var batteryRows: [(String, String)] {
         let r = flow.reading
         var rows: [(String, String)] = []
+        if let c = r.cycleCount { rows.append(("循环次数", "\(c)")) }
+        if let h = r.healthPercent { rows.append(("最大容量", "\(h)%")) }
+        rows.append(("电池状态", batteryStateText))
         if let p = r.percent { rows.append(("电量", "\(p)%")) }
-        rows.append(("状态", batteryStateText))
         rows.append(("功率", "\(watts(batteryDisplayWatts)) W"))
         if let v = r.batteryVolts { rows.append(("电压", String(format: "%.2f V", v))) }
         if let a = r.batteryAmps { rows.append(("电流", String(format: "%.2f A", a))) }
-        if let c = r.cycleCount { rows.append(("循环次数", "\(c)")) }
-        if let h = r.healthPercent { rows.append(("最大容量", "\(h)%")) }
         if let d = r.designCapacity { rows.append(("设计容量", "\(d) mAh")) }
         if let t = r.temperatureC { rows.append(("温度", String(format: "%.1f ℃", t))) }
         return rows
@@ -295,18 +308,6 @@ struct PowerHero: View {
         return rows
     }
 
-    /// 充电流装饰点（橙色小圆点串）
-    private var flowDots: some View {
-        HStack(spacing: Space.xxs) {
-            ForEach(0..<5, id: \.self) { _ in
-                Circle()
-                    .fill(Ink.accent)
-                    .frame(width: Hero.flowDot, height: Hero.flowDot)
-            }
-        }
-        .padding(.top, Space.xxs)
-    }
-
     private var primaryWatts: Double? {
         let r = flow.reading
         if r.onAC { return r.inputWatts ?? r.systemWatts }
@@ -339,7 +340,8 @@ struct PowerHero: View {
         return "电源适配器"
     }
 
-    private func nodeBox(_ label: String, watts v: Double?, icon: String, action: @escaping () -> Void) -> some View {
+    private func nodeBox(_ label: String, watts v: Double?, icon: String,
+                         progress: Double? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: Space.sm) {
                 Image(systemName: icon)
@@ -349,10 +351,13 @@ struct PowerHero: View {
                     .font(Type.caption)
                     .foregroundStyle(Hero.dim)
                 Spacer(minLength: Space.xs)
-                Text("\(watts(v)) W")
-                    .font(Type.callout.weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(Hero.text)
+                HStack(spacing: 0) {
+                    ReelNumber(text: watts(v), font: Type.callout.weight(.semibold),
+                               digitWidth: Hero.nodeDigitW, digitHeight: Hero.nodeDigitH, dim: 0)
+                    Text(" W")
+                        .font(Type.callout.weight(.semibold))
+                        .foregroundStyle(Hero.text)
+                }
             }
             .padding(.horizontal, Space.sm)
             .padding(.vertical, Space.sm)
@@ -364,6 +369,16 @@ struct PowerHero: View {
                                        startPoint: .top, endPoint: .bottom)
                     )
             )
+            .overlay(alignment: .bottom) {
+                if let p = progress {
+                    Capsule()
+                        .fill(Ink.accent.opacity(0.55))
+                        .frame(height: 2)
+                        .scaleEffect(x: min(max(p, 0), 1), anchor: .leading)
+                        .padding(.horizontal, Space.sm)
+                        .padding(.bottom, Space.xxs)
+                }
+            }
             .overlay(
                 RoundedRectangle(cornerRadius: Radius.sm)
                     .strokeBorder(Hero.border, lineWidth: Stroke.hairline)
@@ -371,6 +386,81 @@ struct PowerHero: View {
         }
         .buttonStyle(.plain)
         .help("点击查看\(label)详情")
+    }
+}
+
+// MARK: - 滚轮数字（翻页钟 / 大数字 / 节点读数 共用）
+
+/// 单个数字滚轮：上下露邻位（暗），值变化时整体滚动
+struct ReelCell: View {
+    let digit: Int
+    let font: Font
+    let width: CGFloat
+    let height: CGFloat
+    let dim: Double
+
+    var body: some View {
+        ZStack {
+            ForEach(0..<10, id: \.self) { d in
+                Text("\(d)")
+                    .font(font)
+                    .foregroundStyle(Hero.text)
+                    .monospacedDigit()
+                    .opacity(d == digit ? 1 : dim)
+                    .offset(y: CGFloat(d - digit) * height)
+            }
+        }
+        .frame(width: width, height: height)
+        .clipped()
+        .animation(.easeOut(duration: 0.28), value: digit)
+    }
+}
+
+/// 带滚轮数字的读数文本（数字滚，. / : 等符号静态显示）
+struct ReelNumber: View {
+    let text: String
+    let font: Font
+    let digitWidth: CGFloat
+    let digitHeight: CGFloat
+    let dim: Double
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(text.enumerated()), id: \.offset) { _, ch in
+                if let d = ch.wholeNumberValue, ch.isNumber {
+                    ReelCell(digit: d, font: font, width: digitWidth, height: digitHeight, dim: dim)
+                } else {
+                    Text(String(ch))
+                        .font(font)
+                        .foregroundStyle(Hero.text)
+                        .frame(width: Space.sm)
+                }
+            }
+        }
+    }
+}
+
+/// 充电流动态点（沿水平方向匀速流动；插电向右、电池供电向左）
+struct FlowDots: View {
+    let forward: Bool
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { ctx in
+            Canvas { c, size in
+                let t = ctx.date.timeIntervalSinceReferenceDate
+                let count = 5
+                let spacing = size.width / CGFloat(count)
+                for i in 0..<count {
+                    var x = (t * 26 + CGFloat(i) * spacing).truncatingRemainder(dividingBy: size.width)
+                    if !forward { x = size.width - x }
+                    let r = CGRect(x: x - Hero.flowDot / 2, y: size.height / 2 - Hero.flowDot / 2,
+                                   width: Hero.flowDot, height: Hero.flowDot)
+                    c.fill(Path(ellipseIn: r), with: .color(Ink.accent))
+                }
+            }
+        }
+        .frame(width: Hero.flowWidth, height: Space.sm)
+        .padding(.top, Space.xxs)
     }
 }
 

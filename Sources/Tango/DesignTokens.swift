@@ -99,6 +99,11 @@ enum Hero {
     static let nodeWidth: CGFloat = 152
     static let dot: CGFloat = 5
     static let flowDot: CGFloat = 4
+    static let reelDigitW: CGFloat = 18
+    static let reelDigitH: CGFloat = 34
+    static let nodeDigitW: CGFloat = 10
+    static let nodeDigitH: CGFloat = 16
+    static let flowWidth: CGFloat = 96
 }
 
 /// 语义色：只在品牌强调上用自定义值，中性色全部走系统。
