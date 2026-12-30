@@ -112,6 +112,8 @@ final class ScreenshotCoordinator: NSObject {
         hiddenWindows.forEach { $0.orderOut(nil) }
 
         Task { @MainActor in
+            // 给菜单面板收起/窗口 orderOut 留一点时间，再抓冻结帧
+            try? await Task.sleep(nanoseconds: 80_000_000)
             let shots = await Self.captureAllScreens()
             if shots.isEmpty {
                 restoreHidden()
@@ -187,12 +189,16 @@ final class ScreenshotCoordinator: NSObject {
             return []
         }
         let mainHeight = CGDisplayBounds(CGMainDisplayID()).height
+        // 关键：把本 App 的所有窗口（菜单栏面板、设置窗、编辑器…）从抓屏里排除，
+        // 否则从菜单面板触发时会把 TANGO 面板一起冻结进截图（用户实测照片 7383-7385）
+        let ownPID = getpid()
+        let ownWindows = content.windows.filter { $0.owningApplication?.processID == ownPID }
         var result: [(NSScreen, CGImage)] = []
         for screen in NSScreen.screens {
             let f = screen.frame
             let cgRect = CGRect(x: f.minX, y: mainHeight - f.maxY, width: f.width, height: f.height)
             guard let display = content.displays.first(where: { abs($0.frame.minX - cgRect.minX) < 1 && abs($0.frame.minY - cgRect.minY) < 1 && abs($0.frame.width - cgRect.width) < 1 }) else { continue }
-            let filter = SCContentFilter(display: display, excludingWindows: [])
+            let filter = SCContentFilter(display: display, excludingWindows: ownWindows)
             let config = SCStreamConfiguration()
             config.showsCursor = false
             let scale = screen.backingScaleFactor
