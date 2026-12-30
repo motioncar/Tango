@@ -171,4 +171,4 @@ TANGO_SNAPSHOT=$PWD/build/dark.png TANGO_SNAPSHOT_DARK=1 ./build/Tango.app/Conte
 - 截屏：✅ 截图后右下角卡片（复制/存储/编辑/钉图，非编辑模式）、✅ 上次区域（R）、✅ 整屏（回车）、✅ 序号标注、✅ 取景时按 5 临时关闭立即编辑、✅ ⌘ 慢速微调+放大镜；⬜ 裁切（Crop）
 - 充电图：功率 / 电压 / 电流 / 瓦数，充电线、外接设备、芯片、电池详情
 - 防休眠：时长 5 分钟–8 小时或不限时长；低电量 10% 自动结束；App 触发自动化
-- 合盖助手（特权 Helper）
+- 合盖助手（本地特权 helper，方案 B）：✅ v1.7.0 已实现 `tango-helper`（SleepDisabled 接管/恢复 + launchd 每 20s `watch` 崩溃/重启自愈 + 一键安装/卸载 + sudoers NOPASSWD 免密开关）；⬜ 合盖后内建屏点亮（待实机验证）；⬜ 充电上限 CHTE 维护循环（待做）

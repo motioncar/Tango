@@ -42,8 +42,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HotkeyCenter.shared.update(combo: Prefs.shared.screenshotKey, enabled: Prefs.shared.screenshotEnabled)
         // 范围收敛：平滑滚动 / 摇动聚焦 / Dock 预览 / ⌘Tab 预览暂不启用（后续版本再决定）
         AwakeAutomation.shared.refresh()
+        restoreLidHelperOnLaunch()
         runDebugSnapshotsIfRequested()
         runSnapshotIfRequested()
+    }
+
+    /// 启动时：若偏好开着合盖保持唤醒且助手已安装，重新接管（上一个进程 PID 已变）
+    private func restoreLidHelperOnLaunch() {
+        guard Prefs.shared.lidKeepAwake else { return }
+        if LidHelper.isInstalled() {
+            DispatchQueue.global(qos: .utility).async { _ = LidHelper.setLidAwake(true) }
+        } else {
+            Prefs.shared.lidKeepAwake = false
+        }
+    }
+
+    /// 正常退出：恢复系统原值（崩溃/强杀由 launchd 的 watch 在 20 秒内兜底恢复）
+    func applicationWillTerminate(_ notification: Notification) {
+        guard LidHelper.isInstalled() else { return }
+        // 只要当前状态记录的持有者是自己（或偏好仍开着），退出即释放
+        let st = LidHelper.status()
+        if Prefs.shared.lidKeepAwake || st.state?.ownerPid == getpid() {
+            _ = LidHelper.setLidAwake(false)
+        }
     }
 
     /// 自检钩子（仅环境变量开启时生效）：

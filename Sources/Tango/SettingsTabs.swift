@@ -99,6 +99,12 @@ struct PowerTab: View {
     @State private var chargeCurrent: Int?
     @State private var chargeMsg: String?
     @State private var hasControlKey = ChargeLimit.controlKeyAvailable()
+    // 合盖助手（方案 B：本地特权 helper）
+    @State private var lidInstalled = LidHelper.isInstalled()
+    @State private var lidBusy = false
+    @State private var lidMessage: String?
+    @State private var lidSleepCurrent: Bool?
+    @State private var lidOwnerAlive = false
 
     var body: some View {
         Form {
@@ -124,11 +130,39 @@ struct PowerTab: View {
                 .onChange(of: prefs.stopOnLowBattery) { _, _ in
                     KeepAwakeController.shared.applyLowBattery()
                 }
-                PrefRow(title: "合盖后保持唤醒", subtitle: "规划中：需要管理员授权的合盖助手。") {
-                    Toggle("", isOn: .constant(false)).disabled(true)
+                PrefRow(title: "合盖后保持唤醒", subtitle: "合盖后系统仍保持唤醒。首次开启会安装「合盖助手」（需输入一次管理员密码），之后不再弹窗；Tango 退出、崩溃或重启后自动恢复系统原值。") {
+                    Toggle("", isOn: Binding(get: { prefs.lidKeepAwake }, set: { on in setLidKeepAwake(on) }))
+                        .labelsHidden()
+                        .disabled(lidBusy)
                 }
                 SubRow {
-                    PrefRow(title: "合盖后内建显示器保持点亮", subtitle: "规划中：随合盖助手一并提供。") {
+                    VStack(alignment: .leading, spacing: Space.sm) {
+                        HStack(spacing: Space.sm) {
+                            Circle()
+                                .fill(lidInstalled ? Color.green : Ink.borderSubtle)
+                                .frame(width: Icon.dotSm, height: Icon.dotSm)
+                            Text(lidStatusText)
+                                .font(Type.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: Space.sm)
+                            if lidInstalled {
+                                Button("卸载助手") { uninstallLidHelper() }.disabled(lidBusy)
+                            } else {
+                                Button("安装助手") { installLidHelper() }.disabled(lidBusy)
+                            }
+                        }
+                        if let m = lidMessage {
+                            Text(m)
+                                .font(Type.caption)
+                                .foregroundStyle(Ink.accentText)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                SubRow {
+                    PrefRow(title: "合盖后内建显示器保持点亮", subtitle: "未开放：等「合盖保持唤醒」实测通过后再单独验证（合盖时系统通常会被动熄灭内建屏）。") {
                         Toggle("", isOn: .constant(false)).disabled(true)
                     }
                 }
@@ -207,6 +241,91 @@ struct PowerTab: View {
             if let cur = chargeCurrent { chargeLimit = Double(cur) }
             hasControlKey = ChargeLimit.controlKeyAvailable()
             AwakeAutomation.shared.refresh()
+            refreshLidStatus()
+        }
+    }
+
+    // MARK: 合盖助手
+
+    private var lidStatusText: String {
+        if lidBusy { return "正在处理…（如弹出系统授权窗口，请输入管理员密码）" }
+        if !lidInstalled { return "合盖助手未安装（打开上方开关或点「安装助手」）" }
+        switch lidSleepCurrent {
+        case .some(true):
+            return (prefs.lidKeepAwake && lidOwnerAlive)
+                ? "助手已安装 · 合盖保持唤醒生效中（SleepDisabled = 1）"
+                : "助手已安装 · 当前 SleepDisabled = 1（由其他程序设置）"
+        case .some(false):
+            return "助手已安装 · 当前未接管（SleepDisabled = 0）"
+        case .none:
+            return "助手已安装 · 读取电源状态失败"
+        }
+    }
+
+    private func refreshLidStatus() {
+        let st = LidHelper.status()
+        lidInstalled = st.installed
+        lidSleepCurrent = st.currentSleepDisabled
+        lidOwnerAlive = st.ownerAlive
+    }
+
+    private func installLidHelper() {
+        guard !lidBusy else { return }
+        lidBusy = true
+        lidMessage = nil
+        DispatchQueue.global(qos: .userInitiated).async {
+            let err = LidHelper.install()
+            DispatchQueue.main.async {
+                lidBusy = false
+                refreshLidStatus()
+                lidMessage = err.map { "安装失败：\($0)" }
+            }
+        }
+    }
+
+    private func uninstallLidHelper() {
+        guard !lidBusy else { return }
+        lidBusy = true
+        lidMessage = nil
+        DispatchQueue.global(qos: .userInitiated).async {
+            let err = LidHelper.uninstall()
+            DispatchQueue.main.async {
+                lidBusy = false
+                if let err = err {
+                    lidMessage = "卸载失败：\(err)"
+                } else {
+                    prefs.lidKeepAwake = false
+                    lidMessage = "助手已卸载，SleepDisabled 已恢复系统原值"
+                }
+                refreshLidStatus()
+            }
+        }
+    }
+
+    private func setLidKeepAwake(_ on: Bool) {
+        guard !lidBusy else { return }
+        lidBusy = true
+        lidMessage = nil
+        DispatchQueue.global(qos: .userInitiated).async {
+            var err: String?
+            if on {
+                if !LidHelper.isInstalled() { err = LidHelper.install() }
+                if err == nil { err = LidHelper.setLidAwake(true) }
+            } else {
+                err = LidHelper.setLidAwake(false)
+            }
+            DispatchQueue.main.async {
+                lidBusy = false
+                if let err = err {
+                    lidMessage = "\(on ? "开启" : "关闭")失败：\(err)"
+                } else {
+                    prefs.lidKeepAwake = on
+                    lidMessage = on
+                        ? "已开启：现在可以合盖测试（系统不会睡眠；内建屏会被系统熄灭，外接屏/后台任务不受影响）"
+                        : nil
+                }
+                refreshLidStatus()
+            }
         }
     }
 

@@ -141,7 +141,7 @@ struct PowerHero: View {
                 HeroDotRow(label: "防休眠", on: awake.isOn)
                 HeroDotRow(label: "屏幕保持常亮", on: prefs.keepDisplayOn)
                 HeroDotRow(label: "电量不足时自动停", on: prefs.stopOnLowBattery)
-                HeroDotRow(label: "合盖后保持唤醒", on: false)
+                HeroDotRow(label: "合盖后保持唤醒", on: prefs.lidKeepAwake)
             }
         }
     }

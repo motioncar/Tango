@@ -29,6 +29,16 @@ if [[ "$1" == "app" ]]; then
   rm -rf "$APP" 2>/dev/null || true
   mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
   cp build/Tango "$APP/Contents/MacOS/Tango"
+  # 合盖助手（本地特权 helper CLI，方案 B）
+  swiftc -O \
+    -sdk "$SDK" \
+    -target arm64-apple-macosx15.0 \
+    -Xcc -fmodules-cache-path="$PWD/build/modulecache" \
+    -o build/tango-helper \
+    Sources/Helper/main.swift
+  codesign --force --sign - build/tango-helper 2>/dev/null || true
+  cp build/tango-helper "$APP/Contents/Resources/tango-helper"
+  chmod 755 "$APP/Contents/Resources/tango-helper"
   if [[ -f Resources/AppIcon.icns ]]; then
     cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
   fi
