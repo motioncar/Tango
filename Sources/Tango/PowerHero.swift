@@ -89,6 +89,10 @@ struct PowerHero: View {
     @ObservedObject var prefs = Prefs.shared
     @ObservedObject var awake = KeepAwakeController.shared
     @ObservedObject var flow = PowerFlow.shared
+    @ObservedObject var stats = SystemStats.shared
+    @State private var showBattery = false
+    @State private var showSystem = false
+    @State private var showCharger = false
 
     var body: some View {
         HeroCard {
@@ -207,9 +211,20 @@ struct PowerHero: View {
                             .lineLimit(1)
                         flowDots
                     }
+                    .contentShape(Rectangle())
+                    .onTapGesture { showCharger = true }
+                    .popover(isPresented: $showCharger, arrowEdge: .bottom) {
+                        DetailCard(title: "充电器", rows: chargerRows)
+                    }
                     VStack(alignment: .leading, spacing: Space.sm) {
-                        nodeBox("系统", watts: flow.reading.systemWatts, icon: "cpu")
-                        nodeBox("电池", watts: batteryDisplayWatts, icon: "battery.75")
+                        nodeBox("系统", watts: flow.reading.systemWatts, icon: "cpu") { showSystem = true }
+                            .popover(isPresented: $showSystem, arrowEdge: .trailing) {
+                                DetailCard(title: "系统 · 芯片", rows: chipRows)
+                            }
+                        nodeBox("电池", watts: batteryDisplayWatts, icon: "battery.75") { showBattery = true }
+                            .popover(isPresented: $showBattery, arrowEdge: .trailing) {
+                                DetailCard(title: "电池", rows: batteryRows)
+                            }
                     }
                 }
             } else {
@@ -218,6 +233,51 @@ struct PowerHero: View {
                     .foregroundStyle(Hero.dim)
             }
         }
+    }
+
+    // MARK: 详情数据
+
+    private var batteryStateText: String {
+        let r = flow.reading
+        if r.isCharging { return "充电中" }
+        if r.onAC && r.fullyCharged { return "已充满" }
+        if r.onAC { return "已接通电源" }
+        return "电池供电"
+    }
+
+    private var batteryRows: [(String, String)] {
+        let r = flow.reading
+        var rows: [(String, String)] = []
+        if let p = r.percent { rows.append(("电量", "\(p)%")) }
+        rows.append(("状态", batteryStateText))
+        rows.append(("功率", "\(watts(batteryDisplayWatts)) W"))
+        if let v = r.batteryVolts { rows.append(("电压", String(format: "%.2f V", v))) }
+        if let a = r.batteryAmps { rows.append(("电流", String(format: "%.2f A", a))) }
+        if let c = r.cycleCount { rows.append(("循环次数", "\(c)")) }
+        if let h = r.healthPercent { rows.append(("最大容量", "\(h)%")) }
+        if let d = r.designCapacity { rows.append(("设计容量", "\(d) mAh")) }
+        if let t = r.temperatureC { rows.append(("温度", String(format: "%.1f ℃", t))) }
+        return rows
+    }
+
+    private var chargerRows: [(String, String)] {
+        let r = flow.reading
+        var rows: [(String, String)] = []
+        if let w = r.adapterWatts { rows.append(("额定功率", "\(w) W")) }
+        if let v = r.adapterVolts { rows.append(("输入电压", String(format: "%g V", v))) }
+        if let a = r.adapterAmps { rows.append(("输入电流", String(format: "%g A", a))) }
+        if !r.adapterStages.isEmpty {
+            rows.append(("供电档位", "\(r.adapterStages.count) 档"))
+            rows.append(("档位", r.adapterStages.joined(separator: " · ")))
+        }
+        return rows
+    }
+
+    private var chipRows: [(String, String)] {
+        [("CPU 占用", String(format: "%.0f%%", stats.cpuPercent)),
+         ("内存", String(format: "%.1f / %.0f GB", stats.memoryUsedGB, stats.memoryTotalGB)),
+         ("交换空间", String(format: "%.1f GB", stats.swapUsedGB)),
+         ("热状态", stats.thermalStateText)]
     }
 
     /// 充电流装饰点（橙色小圆点串）
@@ -264,33 +324,65 @@ struct PowerHero: View {
         return "电源适配器"
     }
 
-    private func nodeBox(_ label: String, watts v: Double?, icon: String) -> some View {
-        HStack(spacing: Space.sm) {
-            Image(systemName: icon)
-                .font(Type.caption)
-                .foregroundStyle(Ink.accent)
-            Text(label)
-                .font(Type.caption)
-                .foregroundStyle(Hero.dim)
-            Spacer(minLength: Space.xs)
-            Text("\(watts(v)) W")
-                .font(Type.callout.weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(Hero.text)
+    private func nodeBox(_ label: String, watts v: Double?, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: Space.sm) {
+                Image(systemName: icon)
+                    .font(Type.caption)
+                    .foregroundStyle(Ink.accent)
+                Text(label)
+                    .font(Type.caption)
+                    .foregroundStyle(Hero.dim)
+                Spacer(minLength: Space.xs)
+                Text("\(watts(v)) W")
+                    .font(Type.callout.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Hero.text)
+            }
+            .padding(.horizontal, Space.sm)
+            .padding(.vertical, Space.sm)
+            .frame(width: Hero.nodeWidth)
+            .background(
+                RoundedRectangle(cornerRadius: Radius.sm)
+                    .fill(
+                        LinearGradient(colors: [Hero.digitBGTop, Hero.digitBGBottom],
+                                       startPoint: .top, endPoint: .bottom)
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: Radius.sm)
+                    .strokeBorder(Hero.border, lineWidth: Stroke.hairline)
+            )
         }
-        .padding(.horizontal, Space.sm)
-        .padding(.vertical, Space.sm)
-        .frame(width: Hero.nodeWidth)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.sm)
-                .fill(
-                    LinearGradient(colors: [Hero.digitBGTop, Hero.digitBGBottom],
-                                   startPoint: .top, endPoint: .bottom)
-                )
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: Radius.sm)
-                .strokeBorder(Hero.border, lineWidth: Stroke.hairline)
-        )
+        .buttonStyle(.plain)
+        .help("点击查看\(label)详情")
+    }
+}
+
+/// 节点详情弹层（电池 / 充电器 / 芯片）
+struct DetailCard: View {
+    let title: String
+    let rows: [(String, String)]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.sm) {
+            Text(title)
+                .font(Type.caption2.weight(.bold))
+                .tracking(Type.trackingLabel)
+                .foregroundStyle(Ink.accentText)
+            ForEach(rows.indices, id: \.self) { i in
+                HStack(spacing: Space.lg) {
+                    Text(rows[i].0)
+                        .font(Type.callout)
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: Space.lg)
+                    Text(rows[i].1)
+                        .font(Type.callout)
+                        .monospacedDigit()
+                }
+            }
+        }
+        .padding(Space.lg)
+        .frame(minWidth: 240)
     }
 }

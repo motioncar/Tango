@@ -43,6 +43,7 @@ final class Prefs: ObservableObject {
     @Published var stopOnLowBattery: Bool { didSet { d.set(stopOnLowBattery, forKey: "awake.stopLowBattery") } }
     @Published var lidKeepAwake: Bool { didSet { d.set(lidKeepAwake, forKey: "awake.lid") } }
     @Published var lidKeepDisplay: Bool { didSet { d.set(lidKeepDisplay, forKey: "awake.lidDisplay") } }
+    @Published var automationApps: [String] { didSet { d.set(automationApps, forKey: "awake.automationApps") } } // bundle id 列表
 
     // 通用
     @Published var language: Int { didSet { d.set(language, forKey: "app.language") } }
@@ -51,6 +52,7 @@ final class Prefs: ObservableObject {
     @Published var previewAnim: Bool { didSet { d.set(previewAnim, forKey: "app.previewAnim") } }
     @Published var uiSound: Int { didSet { d.set(uiSound, forKey: "app.uiSound") } }
     @Published var autoUpdate: Bool { didSet { d.set(autoUpdate, forKey: "app.autoUpdate") } }
+    @Published var updatePolicy: Int { didSet { d.set(updatePolicy, forKey: "app.updatePolicy") } } // 0 自动 1 弹窗 2 手动
 
     init(defaults: UserDefaults = .standard) {
         d = defaults
@@ -65,10 +67,12 @@ final class Prefs: ObservableObject {
             "scroll.hModifier": 1, "scroll.pModifier": 3,
             "shot.enabled": true, "shot.hotkey": "⇧⌘S", "shot.editAfter": true,
             "shot.saveFolder": NSHomeDirectory() + "/Desktop", "shot.pinCloseAnim": 0,
-            "awake.on": false, "awake.duration": 4, "awake.display": false,
+            "awake.on": false, "awake.duration": 4, "awake.display": true,
             "awake.stopLowBattery": false, "awake.lid": false, "awake.lidDisplay": false,
+            "awake.automationApps": [String](),
             "app.language": 0, "app.launchAtLogin": true, "app.iconMode": 1,
             "app.previewAnim": true, "app.uiSound": 2, "app.autoUpdate": true,
+            "app.updatePolicy": 0,
         ])
         // 窗口
         shakeFocus = d.bool(forKey: "window.shakeFocus")
@@ -103,6 +107,7 @@ final class Prefs: ObservableObject {
         stopOnLowBattery = d.bool(forKey: "awake.stopLowBattery")
         lidKeepAwake = d.bool(forKey: "awake.lid")
         lidKeepDisplay = d.bool(forKey: "awake.lidDisplay")
+        automationApps = d.stringArray(forKey: "awake.automationApps") ?? []
         // 通用
         language = d.integer(forKey: "app.language")
         launchAtLogin = d.bool(forKey: "app.launchAtLogin")
@@ -110,6 +115,7 @@ final class Prefs: ObservableObject {
         previewAnim = d.bool(forKey: "app.previewAnim")
         uiSound = d.integer(forKey: "app.uiSound")
         autoUpdate = d.bool(forKey: "app.autoUpdate")
+        updatePolicy = d.integer(forKey: "app.updatePolicy")
     }
 
     // MARK: - 防休眠时长档位（滑块刻度 0/2h/4h/8h/∞）

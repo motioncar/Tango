@@ -106,28 +106,38 @@ struct SettingsShell: View {
         return Button {
             tab = t
         } label: {
-            HStack {
+            ZStack(alignment: .topTrailing) {
                 Text(t.rawValue)
                     .font(Type.callout.weight(selected ? .semibold : .medium))
                     .foregroundStyle(selected ? Ink.accentText : Ink.textPrimary)
-                Spacer()
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Space.sm + Space.xxs)
                 Circle()
                     .fill(selected ? Ink.accent : Color.clear)
                     .overlay(
                         Circle().strokeBorder(selected ? Ink.accent : Ink.dotOff, lineWidth: Stroke.hairline)
                     )
                     .frame(width: Icon.dotLg, height: Icon.dotLg)
+                    .padding(Space.sm)
             }
-            .padding(.horizontal, Space.md)
-            .padding(.vertical, Space.sm)
             .background(
-                RoundedRectangle(cornerRadius: Radius.md)
-                    .fill(selected ? Ink.accentBG : Ink.windowBG)
+                RoundedRectangle(cornerRadius: Radius.lg)
+                    .fill(selected ? Ink.accentBG : Ink.controlBG)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: Radius.md)
-                    .strokeBorder(selected ? Ink.accent : Color.clear, lineWidth: Stroke.regular)
+                RoundedRectangle(cornerRadius: Radius.lg)
+                    .strokeBorder(selected ? Ink.accent : Ink.borderSubtle,
+                                  lineWidth: selected ? Stroke.regular : Stroke.hairline)
             )
+            .overlay(alignment: .bottom) {
+                if selected {
+                    Capsule()
+                        .fill(Ink.accent)
+                        .frame(width: Space.xl, height: Stroke.indicator)
+                        .offset(y: -Space.xxs)
+                }
+            }
+            .shadow(color: .black.opacity(selected ? 0 : 0.05), radius: Space.xxs, y: 1)
         }
         .buttonStyle(.plain)
     }
