@@ -19,10 +19,14 @@ final class HotkeyCenter: ObservableObject {
             hotKeyRef = nil
         }
         registerFailed = false
-        guard enabled, let (code, mods) = Self.parse(combo) else { return }
+        guard enabled else { return }
+        guard let (code, mods) = Self.parse(combo) else {
+            registerFailed = true // 组合不合法也按"不可用"提示
+            return
+        }
         installHandlerIfNeeded()
         var ref: EventHotKeyRef?
-        let id = EventHotKeyID(signature: OSType(0x504F_4D43), id: 1) // "POMC"
+        let id = EventHotKeyID(signature: OSType(0x5441_4E47), id: 1) // "TANG"
         let status = RegisterEventHotKey(code, mods, id, GetApplicationEventTarget(), 0, &ref)
         if status != noErr {
             registerFailed = true
@@ -312,8 +316,11 @@ final class OverlayWindow: NSWindow {
         let v = contentView?.bounds ?? .zero
         let w = v.width > 0 ? v.width : 1
         let scale = CGFloat(frozen.width) / w
+        let imgRect = CGRect(x: 0, y: 0, width: CGFloat(frozen.width), height: CGFloat(frozen.height))
         let px = CGRect(x: localRect.minX * scale, y: localRect.minY * scale,
                         width: localRect.width * scale, height: localRect.height * scale)
+            .integral.intersection(imgRect)
+        guard px.width > 0, px.height > 0 else { return nil }
         return frozen.cropping(to: px)
     }
 }
@@ -409,8 +416,11 @@ final class SelectionView: NSView {
                 .foregroundColor: NSColor.white,
             ]
             let size = (label as NSString).size(withAttributes: attrs)
-            var badge = CGRect(x: currentRect.minX, y: currentRect.minY - 24, width: size.width + 16, height: 20)
-            if badge.minY < 2 { badge.origin.y = currentRect.maxY + 4 }
+            let badgeW = size.width + 16
+            var badge = CGRect(x: min(currentRect.minX, bounds.maxX - badgeW - 2), y: currentRect.minY - 24,
+                               width: badgeW, height: 20)
+            if badge.minX < 2 { badge.origin.x = 2 }
+            if badge.minY < 2 { badge.origin.y = min(currentRect.maxY + 4, bounds.maxY - 22) }
             NSColor.black.withAlphaComponent(0.65).setFill()
             badge.fill()
             (label as NSString).draw(at: NSPoint(x: badge.minX + 8, y: badge.minY + 3), withAttributes: attrs)
@@ -453,6 +463,8 @@ final class SelectionView: NSView {
     override func mouseDragged(with event: NSEvent) {
         guard let start = dragStart else { return }
         var p = convert(event.locationInWindow, from: nil)
+        p.x = min(max(p.x, 0), bounds.width)
+        p.y = min(max(p.y, 0), bounds.height)
         mousePt = p
         if event.modifierFlags.contains(.shift) {
             // Shift：约束为正方形（取长边）
@@ -506,6 +518,8 @@ final class SelectionView: NSView {
             case 125: currentRect.origin.y += step
             default:  currentRect.origin.y -= step
             }
+            currentRect.origin.x = min(max(currentRect.origin.x, 0), bounds.width - currentRect.width)
+            currentRect.origin.y = min(max(currentRect.origin.y, 0), bounds.height - currentRect.height)
             needsDisplay = true
         default:
             super.keyDown(with: event)
@@ -528,17 +542,18 @@ final class SelectionView: NSView {
         c.overlayDidFinish(w, localRect: rect)
     }
 
-    // MARK: 放大镜（8 倍，取光标周围 15×15 像素）
+    // MARK: 放大镜（8 倍，取光标周围 15×15 屏幕像素，1 像素 = 1 格）
 
     private func drawMagnifier(around mp: NSPoint) {
         let n = 15, z = 8
         let box = CGFloat(n * z) // 120
-        let scale = bounds.width > 0 ? CGFloat(frozenCG.width) / bounds.width : 1
-        // 源像素中心
-        let cx = mp.x * scale, cy = mp.y * scale
-        let side = CGFloat(n) * scale
+        let scale = pixelScale
+        // 光标所在像素
+        let pxF = mp.x * scale, pyF = mp.y * scale
+        let side = CGFloat(n)
         let maxX = max(0, CGFloat(frozenCG.width) - side), maxY = max(0, CGFloat(frozenCG.height) - side)
-        let srcRect = CGRect(x: min(max(cx - side / 2, 0), maxX), y: min(max(cy - side / 2, 0), maxY),
+        let srcRect = CGRect(x: min(max((pxF - side / 2).rounded(), 0), maxX),
+                             y: min(max((pyF - side / 2).rounded(), 0), maxY),
                              width: side, height: side).integral
         guard srcRect.width > 0, srcRect.height > 0, let crop = frozenCG.cropping(to: srcRect) else { return }
         let img = NSImage(cgImage: crop, size: NSSize(width: box, height: box))
@@ -570,8 +585,8 @@ final class SelectionView: NSView {
         NSBezierPath(rect: rect).lineWidth = 1
         NSBezierPath(rect: rect).stroke()
 
-        // 坐标标签
-        let label = "\(Int(mp.x)), \(Int(mp.y))"
+        // 坐标标签（屏幕像素坐标）
+        let label = "\(Int(srcRect.midX)), \(Int(srcRect.midY))"
         let attrs: [NSAttributedString.Key: Any] = [
             .font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .medium),
             .foregroundColor: NSColor.white,

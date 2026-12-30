@@ -118,8 +118,11 @@ struct PowerTab: View {
                 .onChange(of: prefs.keepDisplayOn) { _, on in
                     KeepAwakeController.shared.applyDisplay()
                 }
-                PrefRow(title: "电量不足时自动停") {
+                PrefRow(title: "电量不足时自动停", subtitle: "电池供电且电量低于 10% 时自动结束防休眠") {
                     Toggle("", isOn: $prefs.stopOnLowBattery).labelsHidden()
+                }
+                .onChange(of: prefs.stopOnLowBattery) { _, _ in
+                    KeepAwakeController.shared.applyLowBattery()
                 }
                 PrefRow(title: "合盖后保持唤醒", subtitle: "需要合盖助手（规划中）") {
                     Toggle("", isOn: .constant(false)).disabled(true)
