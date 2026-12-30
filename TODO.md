@@ -14,7 +14,8 @@
       B = 管理员授权一次安装本地 LaunchDaemon helper（免费可行）；D = 先不做；A = Apple Developer ID + SMAppService。
 - [ ] 自动更新（Sparkle 或轻量检查）：未实现，「自动检查更新 / 有新版本时」目前仅保存偏好。
 - [ ] 多语言（7 语言）：`language` 偏好未生效。
-- [ ] GitHub 同步暂停中：远端 `motioncar/Tango` 停在 v1.1.0；本地已到 v1.4.0（`dist/Tango-1.4.0.zip`），网络恢复后补推。
+- [x] GitHub 同步已恢复（2026-12-30 网络恢复后）：main 推到 v1.5.0，v1.2.0–v1.5.0 的 tag 已推，
+      v1.2.0–v1.5.0 共 10 个 Release 已补发（zip 资产齐全）。注意：git push 走 `-c http.version=HTTP/1.1` 更稳。
 
 ## 已完成（近况）
 
