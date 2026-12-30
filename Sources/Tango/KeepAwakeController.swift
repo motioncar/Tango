@@ -31,6 +31,7 @@ final class KeepAwakeController: ObservableObject {
 
     func setEnabled(_ on: Bool) {
         let prefs = Prefs.shared
+        if on, prefs.awakeDuration == 0 { prefs.awakeDuration = Prefs.awakeDefaultDurationIndex }
         if prefs.keepAwakeOn != on { prefs.keepAwakeOn = on }
         SoundCenter.play(on ? .toggleOn : .toggleOff)
         on ? start() : stop()

@@ -22,7 +22,7 @@ enum Radius {
 
 enum Layout {
     static let settingsWidth: CGFloat = 640      // 设置窗口宽
-    static let settingsHeight: CGFloat = 860     // 设置窗口高
+    static let settingsHeight: CGFloat = 900     // 设置窗口高
     static let menuPanelWidth: CGFloat = 300     // 菜单栏面板宽
     static let controlFieldWidth: CGFloat = 220  // 滑块常规宽
     static let controlFieldNarrow: CGFloat = 90  // 快捷键/数字输入框
@@ -94,8 +94,8 @@ enum Hero {
     static let clockDigitWidth: CGFloat = 30
     static let clockDigitHeight: CGFloat = 44
     static let colonWidth: CGFloat = 10
-    static let clockFont: Font = .system(size: 26, weight: .bold, design: .rounded)
-    static let numberFont: Font = .system(size: 30, weight: .bold, design: .rounded)
+    static let clockFont: Font = .custom("Instrument Sans", size: 26).weight(.bold)
+    static let numberFont: Font = .custom("Instrument Sans", size: 30).weight(.bold)
     static let nodeWidth: CGFloat = 152
     static let dot: CGFloat = 5
     static let flowDot: CGFloat = 4

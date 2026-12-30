@@ -59,7 +59,7 @@ struct HeroLabel: View {
     init(_ text: String) { self.text = text }
     var body: some View {
         Text(text)
-            .font(Type.caption2.weight(.bold))
+            .font(.custom("Instrument Sans", size: 10).weight(.bold))
             .tracking(Type.trackingLabel)
             .foregroundStyle(Hero.dim)
     }
@@ -270,14 +270,29 @@ struct PowerHero: View {
             rows.append(("供电档位", "\(r.adapterStages.count) 档"))
             rows.append(("档位", r.adapterStages.joined(separator: " · ")))
         }
+        let devices = r.externalDevices.map { d -> String in
+            if let s = d.speed { return "\(d.name)（\(s)）" }
+            return d.name
+        }
+        if !devices.isEmpty {
+            rows.append(("外接设备", devices.joined(separator: " · ")))
+        }
         return rows
     }
 
     private var chipRows: [(String, String)] {
-        [("CPU 占用", String(format: "%.0f%%", stats.cpuPercent)),
-         ("内存", String(format: "%.1f / %.0f GB", stats.memoryUsedGB, stats.memoryTotalGB)),
-         ("交换空间", String(format: "%.1f GB", stats.swapUsedGB)),
-         ("热状态", stats.thermalStateText)]
+        var rows: [(String, String)] = [
+            ("CPU 占用", String(format: "%.0f%%", stats.cpuPercent)),
+            ("内存", String(format: "%.1f / %.0f GB", stats.memoryUsedGB, stats.memoryTotalGB)),
+            ("交换空间", String(format: "%.1f GB", stats.swapUsedGB)),
+            ("热状态", stats.thermalStateText),
+        ]
+        if let t = stats.chipTempMax {
+            rows.append(("芯片温度", String(format: "%.1f ℃", t)))
+        } else {
+            rows.append(("芯片温度", "本机不可用"))
+        }
+        return rows
     }
 
     /// 充电流装饰点（橙色小圆点串）

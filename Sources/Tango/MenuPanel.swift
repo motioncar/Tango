@@ -47,17 +47,22 @@ struct MenuPanel: View {
                         get: { Double(prefs.awakeDuration) },
                         set: { prefs.awakeDuration = Int($0) }
                     ),
-                    in: 0...4,
+                    in: 0...Double(Prefs.awakeDurationLabels.count - 1),
                     step: 1
                 )
                 .tint(Ink.accent)
                 HStack {
-                    ForEach(Prefs.awakeDurationLabels.indices, id: \.self) { i in
-                        Text(Prefs.awakeDurationLabels[i])
-                            .font(Type.caption2)
-                            .foregroundStyle(.secondary)
-                        if i < Prefs.awakeDurationLabels.count - 1 { Spacer() }
-                    }
+                    Text(Prefs.awakeDurationLabels.first ?? "")
+                        .font(Type.caption2)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text(Prefs.awakeDurationLabels[min(max(prefs.awakeDuration, 0), Prefs.awakeDurationLabels.count - 1)])
+                        .font(Type.caption2.weight(.medium))
+                        .foregroundStyle(Ink.accentText)
+                    Spacer()
+                    Text(Prefs.awakeDurationLabels.last ?? "")
+                        .font(Type.caption2)
+                        .foregroundStyle(.secondary)
                 }
             }
             .onChange(of: prefs.awakeDuration) { _, new in

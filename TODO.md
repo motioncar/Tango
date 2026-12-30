@@ -2,10 +2,10 @@
 
 ## 已定、待做
 
-- [ ] **品牌字体：沿用 Instrument Sans**（SIL OFL，参考产品随包 `Resources/Fonts/InstrumentSans.ttf` + `OFL.txt`）
-  - 做法：把字体与 OFL.txt 放进 `Resources/Fonts/`，`build.sh` 拷进 `Tango.app/Contents/Resources/Fonts/`，Info.plist 加 `ATSApplicationFontsPath = Fonts`；
-  - 使用处：`Brand.wordmark()`、Hero 数字/STATUS 标签（`Font.custom("InstrumentSans", size:)`）。
-  - 状态：字体文件尚未拷入仓库（等 UI 字体更新时一起做）。
+- [x] **品牌字体：Instrument Sans**（SIL OFL）：已拷入 `Resources/Fonts/InstrumentSans.ttf` + `OFL.txt`；
+      `build.sh` 打包进 `Contents/Resources/Fonts`，Info.plist `ATSApplicationFontsPath=Fonts`，另在 `FontRegistrar` 里用
+      `CTFontManagerRegisterFontsForURL` 显式注册（实测 `NSFont(name:"Instrument Sans")` 可用）。
+      用于 `Brand.wordmark()`、Hero 翻页钟/大数字、HeroLabel、SectionTitle（`.custom("Instrument Sans", size:).weight(...)`）。
 - [x] **应用图标**：采用用户提供的「橙色折叠 T」图标。已裁切透明边距（bbox 1199→920 居中到 1024）→
       `Resources/AppIcon.icns` + `Resources/AppIcon-1024.png`，build.sh 已打包并写 `CFBundleIconFile=AppIcon`。
       （备用：黑色丝带剪影 `t/黑色折叠丝带T图标.png` 可做菜单栏 template 图标，待定）

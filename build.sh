@@ -32,6 +32,9 @@ if [[ "$1" == "app" ]]; then
   if [[ -f Resources/AppIcon.icns ]]; then
     cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
   fi
+  if [[ -d Resources/Fonts ]]; then
+    cp -R Resources/Fonts "$APP/Contents/Resources/Fonts"
+  fi
   cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -41,6 +44,7 @@ if [[ "$1" == "app" ]]; then
   <key>CFBundleIdentifier</key><string>app.tango.Tango</string>
   <key>CFBundleName</key><string>Tango</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>ATSApplicationFontsPath</key><string>Fonts</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleVersion</key><string>${BUILD}</string>

@@ -17,19 +17,23 @@ final class AwakeAutomation: ObservableObject {
                                         object: nil, queue: .main) { [weak self] _ in self?.refresh() })
     }
 
-    /// 列表里当前正在运行的 App
-    var runningApps: Set<String> {
-        let listed = Set(Prefs.shared.automationApps)
+    /// 列表里当前正在运行的 App 配置
+    var runningItems: [AutomationItem] {
         let running = Set(NSWorkspace.shared.runningApplications.compactMap { $0.bundleIdentifier })
-        return listed.intersection(running)
+        return Prefs.shared.automationItems.filter { running.contains($0.bundleID) }
     }
 
     func refresh() {
-        runningCount = runningApps.count
+        let items = runningItems
+        runningCount = items.count
         let awake = KeepAwakeController.shared
-        if runningCount > 0 {
+        let prefs = Prefs.shared
+        if !items.isEmpty {
             if !awake.isOn {
+                // 任一 App 开启的项目均生效：时长取最长（下标最大者，∞ 最靠后），屏幕常亮取 OR
                 autoEngaged = true
+                prefs.awakeDuration = items.map(\.duration).max() ?? Prefs.awakeDefaultDurationIndex
+                prefs.keepDisplayOn = items.contains { $0.display }
                 awake.setEnabled(true)
             }
         } else if autoEngaged {

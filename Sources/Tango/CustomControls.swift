@@ -143,3 +143,74 @@ struct ExitLever: View {
         }
     }
 }
+
+// MARK: - 防休眠时长滑杆（9 档：关 / 5 分钟 … 8 小时 / ∞；拖到最左松手 = 结束防休眠）
+
+struct DurationSlider: View {
+    @ObservedObject var prefs: Prefs
+    @State private var dragging = false
+
+    private var labels: [String] { Prefs.awakeDurationLabels }
+    private var count: Int { labels.count }
+
+    private var currentIndex: Int {
+        min(max(prefs.awakeDuration, 0), count - 1)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            PrefRow(title: "时长", subtitle: "值守多久后自动结束；拖到最左端松手即结束防休眠。") {
+                Text(labels[currentIndex])
+                    .font(Type.callout.weight(.medium))
+                    .monospacedDigit()
+                    .foregroundStyle(currentIndex == 0 ? Color.secondary : Ink.accentText)
+            }
+            GeometryReader { geo in
+                let knob = Space.lg
+                let usable = max(1, geo.size.width - knob)
+                let idx = currentIndex
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(Ink.borderSubtle)
+                        .frame(height: 4)
+                        .padding(.horizontal, knob / 2)
+                    ForEach(0..<count, id: \.self) { i in
+                        Rectangle()
+                            .fill(i <= idx ? Ink.accent.opacity(0.6) : Ink.dotOff)
+                            .frame(width: 1, height: 6)
+                            .offset(x: knob / 2 + CGFloat(i) * usable / CGFloat(count - 1))
+                    }
+                    Circle()
+                        .fill(Color.white)
+                        .overlay(Circle().strokeBorder(Ink.accent, lineWidth: Stroke.regular))
+                        .shadow(color: .black.opacity(0.18), radius: Space.xxs, y: 1)
+                        .frame(width: knob, height: knob)
+                        .offset(x: CGFloat(idx) * usable / CGFloat(count - 1))
+                }
+                .frame(height: knob + 6)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { v in
+                            dragging = true
+                            let x = min(max(v.location.x - knob / 2, 0), usable)
+                            let i = Int((x / usable * CGFloat(count - 1)).rounded())
+                            if prefs.awakeDuration != i { prefs.awakeDuration = i }
+                        }
+                        .onEnded { _ in
+                            dragging = false
+                            let i = prefs.awakeDuration
+                            if i == 0 {
+                                // 拖到最左端松手：结束防休眠
+                                KeepAwakeController.shared.setEnabled(false)
+                            } else {
+                                KeepAwakeController.shared.setEnabled(true)
+                                KeepAwakeController.shared.applyDuration()
+                            }
+                        }
+                )
+            }
+            .frame(height: Space.xl)
+        }
+    }
+}

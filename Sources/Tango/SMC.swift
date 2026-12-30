@@ -83,6 +83,23 @@ final class SMCConnection {
         return kr == KERN_SUCCESS && out.result == 0
     }
 
+    /// SMC 键总数（#KEY，大端 ui32）
+    func keyCount() -> Int? {
+        guard let b = read("#KEY"), b.count == 4 else { return nil }
+        return Int(UInt32(b[0]) << 24 | UInt32(b[1]) << 16 | UInt32(b[2]) << 8 | UInt32(b[3]))
+    }
+
+    /// 按序号取键名（命令 8）
+    func keyName(at index: Int) -> String? {
+        var p = SMCParam()
+        p.data8 = 8
+        p.data32 = UInt32(index)
+        let (kr, out) = call(p)
+        guard kr == KERN_SUCCESS, out.result == 0 else { return nil }
+        let name = SMCParam.fourCCString(out.key)
+        return name.count == 4 ? name : nil
+    }
+
     // MARK: - 通信底层
 
     private func call(_ p: SMCParam) -> (Int32, SMCParam) {

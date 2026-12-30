@@ -110,11 +110,7 @@ struct PowerTab: View {
                     KeepAwakeController.shared.setEnabled(on)
                 }
                 SubRow {
-                    TickSlider(prefs: prefs, title: "时长", subtitle: "值守多久后自动结束。",
-                               keyPath: \.awakeDuration, labels: Prefs.awakeDurationLabels)
-                        .onChange(of: prefs.awakeDuration) { _, _ in
-                            KeepAwakeController.shared.applyDuration()
-                        }
+                    DurationSlider(prefs: prefs)
                 }
                 PrefRow(title: "屏幕保持常亮", subtitle: "显示器保持唤醒状态。") {
                     Toggle("", isOn: $prefs.keepDisplayOn).labelsHidden()
@@ -147,20 +143,37 @@ struct PowerTab: View {
                 Text("列出的 App 运行时自动开启防休眠，App 退出后随之结束。多个 App 同时运行时，任一 App 开启的项目均生效。")
                     .font(Type.caption)
                     .foregroundStyle(.secondary)
-                ForEach(prefs.automationApps, id: \.self) { bundleID in
-                    HStack(spacing: Space.sm) {
-                        Image(systemName: "app").foregroundStyle(Ink.accent)
-                        Text(AwakeAutomation.displayName(for: bundleID))
-                        Spacer()
-                        Button {
-                            prefs.automationApps.removeAll { $0 == bundleID }
-                            AwakeAutomation.shared.refresh()
-                        } label: {
-                            Image(systemName: "minus.circle")
+                ForEach($prefs.automationItems) { $item in
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        HStack(spacing: Space.sm) {
+                            Image(systemName: "app").foregroundStyle(Ink.accent)
+                            Text(AwakeAutomation.displayName(for: item.bundleID))
+                            Spacer()
+                            Button {
+                                prefs.automationItems.removeAll { $0.id == item.id }
+                                AwakeAutomation.shared.refresh()
+                            } label: {
+                                Image(systemName: "minus.circle")
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(.secondary)
                         }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.secondary)
+                        HStack(spacing: Space.lg) {
+                            Toggle("屏幕保持常亮", isOn: $item.display)
+                                .font(Type.caption)
+                                .toggleStyle(.switch)
+                            Picker("时长", selection: $item.duration) {
+                                ForEach(0..<Prefs.awakeDurationLabels.count, id: \.self) { i in
+                                    Text(Prefs.awakeDurationLabels[i]).tag(i)
+                                }
+                            }
+                            .labelsHidden()
+                            .frame(width: Layout.pickerNarrow)
+                        }
                     }
+                    .padding(.vertical, Space.xxs)
+                    .onChange(of: item.display) { _, _ in AwakeAutomation.shared.refresh() }
+                    .onChange(of: item.duration) { _, _ in AwakeAutomation.shared.refresh() }
                 }
                 Button {
                     addAutomationApp()
@@ -206,7 +219,9 @@ struct PowerTab: View {
         panel.allowedContentTypes = [.applicationBundle]
         if panel.runModal() == .OK, let url = panel.url {
             let id = Bundle(url: url)?.bundleIdentifier ?? url.deletingPathExtension().lastPathComponent
-            if !prefs.automationApps.contains(id) { prefs.automationApps.append(id) }
+            if !prefs.automationItems.contains(where: { $0.bundleID == id }) {
+                prefs.automationItems.append(AutomationItem(bundleID: id))
+            }
             AwakeAutomation.shared.refresh()
         }
     }
