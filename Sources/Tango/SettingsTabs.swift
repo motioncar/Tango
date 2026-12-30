@@ -1,5 +1,6 @@
 import Combine
 import SwiftUI
+import UniformTypeIdentifiers
 
 // 范围收敛后的四个模式：截屏 / 电源 / Dock / 通用
 
@@ -142,6 +143,33 @@ struct PowerTab: View {
                     Text(err).font(Type.caption).foregroundStyle(Ink.accentText)
                 }
             }
+            Section(header: SectionTitle("AUTOMATION")) {
+                Text("列出的 App 运行时自动开启防休眠，App 退出后随之结束。多个 App 同时运行时，任一 App 开启的项目均生效。")
+                    .font(Type.caption)
+                    .foregroundStyle(.secondary)
+                ForEach(prefs.automationApps, id: \.self) { bundleID in
+                    HStack(spacing: Space.sm) {
+                        Image(systemName: "app").foregroundStyle(Ink.accent)
+                        Text(AwakeAutomation.displayName(for: bundleID))
+                        Spacer()
+                        Button {
+                            prefs.automationApps.removeAll { $0 == bundleID }
+                            AwakeAutomation.shared.refresh()
+                        } label: {
+                            Image(systemName: "minus.circle")
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                    }
+                }
+                Button {
+                    addAutomationApp()
+                } label: {
+                    Label("添加 App…", systemImage: "plus")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+            }
             Section(header: SectionTitle("BATTERY")) {
                 PrefRow(title: "当前充电上限", subtitle: hasControlKey ? "读取 SMC BCLM 键" : "本机型没有 BCLM 键（Apple Silicon 充电控制键为 CHTE，需特权写入）") {
                     Text(chargeCurrent.map { "\($0)%" } ?? "读取失败/不支持")
@@ -165,6 +193,21 @@ struct PowerTab: View {
             chargeCurrent = ChargeLimit.readCurrent()
             if let cur = chargeCurrent { chargeLimit = Double(cur) }
             hasControlKey = ChargeLimit.controlKeyAvailable()
+            AwakeAutomation.shared.refresh()
+        }
+    }
+
+    private func addAutomationApp() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.allowedContentTypes = [.applicationBundle]
+        if panel.runModal() == .OK, let url = panel.url {
+            let id = Bundle(url: url)?.bundleIdentifier ?? url.deletingPathExtension().lastPathComponent
+            if !prefs.automationApps.contains(id) { prefs.automationApps.append(id) }
+            AwakeAutomation.shared.refresh()
         }
     }
 
@@ -215,7 +258,7 @@ struct GeneralTab: View {
     var body: some View {
         Form {
             Section(header: SectionTitle("APP")) {
-                PrefRow(title: "开机自启") {
+                PrefRow(title: "开机自启", subtitle: "登录后自动运行 Tango。") {
                     Toggle("", isOn: $prefs.launchAtLogin).labelsHidden()
                 }
                 .onChange(of: prefs.launchAtLogin) { _, on in
@@ -225,29 +268,29 @@ struct GeneralTab: View {
                         prefs.launchAtLogin.toggle()
                     }
                 }
-                PrefRow(title: "显示图标") {
-                    Picker("", selection: $prefs.iconMode) {
-                        Text("Dock").tag(0)
-                        Text("菜单栏").tag(1)
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: Layout.pickerNarrow)
+                PrefRow(title: "显示图标", subtitle: "哪里会显示软件图标。") {
+                    IconModePicker(mode: $prefs.iconMode)
                 }
                 .onChange(of: prefs.iconMode) { _, mode in
                     NSApplication.shared.setActivationPolicy(mode == 0 ? .regular : .accessory)
                 }
-                PrefRow(title: "界面音效") {
-                    HStack(spacing: Space.xs) {
-                        Text("\(prefs.uiSound)").monospacedDigit().frame(width: Space.lg)
-                        Stepper("", value: $prefs.uiSound, in: 0...2).labelsHidden()
-                    }
+                PrefRow(title: "界面音效", subtitle: "操作控件时的轻微提示音。") {
+                    SoundKnob(value: $prefs.uiSound)
                 }
             }
             Section(header: SectionTitle("UPDATE")) {
                 PrefRow(title: "自动检查更新") {
                     Toggle("", isOn: $prefs.autoUpdate).labelsHidden()
                 }
+                TickSlider(prefs: prefs, title: "有新版本时",
+                           subtitle: "尚未接入自动更新，当前仅保存偏好。",
+                           keyPath: \.updatePolicy, labels: ["自动更新", "弹窗提醒", "手动更新"])
                 LabeledContent("版本") { Text("Tango \(AppVersion.display)") }
+            }
+            Section(header: SectionTitle("POWER")) {
+                PrefRow(title: "退出 Tango", subtitle: "拔出拨杆退出应用。") {
+                    ExitLever()
+                }
             }
         }
         .formStyle(.grouped)

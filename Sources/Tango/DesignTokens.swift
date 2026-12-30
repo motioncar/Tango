@@ -22,7 +22,7 @@ enum Radius {
 
 enum Layout {
     static let settingsWidth: CGFloat = 640      // 设置窗口宽
-    static let settingsHeight: CGFloat = 760     // 设置窗口高
+    static let settingsHeight: CGFloat = 860     // 设置窗口高
     static let menuPanelWidth: CGFloat = 300     // 菜单栏面板宽
     static let controlFieldWidth: CGFloat = 220  // 滑块常规宽
     static let controlFieldNarrow: CGFloat = 90  // 快捷键/数字输入框
@@ -46,6 +46,26 @@ enum Icon {
 enum Stroke {
     static let hairline: CGFloat = 1
     static let regular: CGFloat = 1.5
+    static let indicator: CGFloat = 2.5
+}
+
+/// 自绘旋钮（界面音效 0/1/2）
+enum Knob {
+    static let size: CGFloat = 40
+    static let frameSize: CGFloat = 68
+    static let labelRadius: CGFloat = 28
+    static let indicator: CGFloat = 5
+    static let indicatorRadius: CGFloat = 12
+}
+
+/// 退出拨杆（通用页 POWER 区）
+enum Lever {
+    static let trackW: CGFloat = 30
+    static let trackH: CGFloat = 56
+    static let knobW: CGFloat = 24
+    static let knobH: CGFloat = 22
+    static let pad: CGFloat = 3
+    static let pullThreshold: CGFloat = 18
 }
 
 /// 字号一律走系统 Text Style（自动适配明暗/动态字）。

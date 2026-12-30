@@ -23,6 +23,7 @@ struct PowerReading: Equatable {
     var adapterVolts: Double?   // V
     var adapterAmps: Double?    // A
     var pdStageCount: Int?
+    var adapterStages: [String] = []   // 如 ["5V/3A", "9V/3A", …]
 
     var cycleCount: Int?
     var maxCapacityPercent: Int?   // 电量百分比（BMS MaxCapacity）
@@ -74,7 +75,13 @@ enum PowerReader {
             r.adapterWatts = intValue(ad["Watts"])
             if let mv = intValue(ad["AdapterVoltage"]) { r.adapterVolts = Double(mv) / 1000 }
             if let ma = intValue(ad["Current"]) { r.adapterAmps = Double(ma) / 1000 }
-            if let menu = ad["UsbHvcMenu"] as? [[String: Any]] { r.pdStageCount = menu.count }
+            if let menu = ad["UsbHvcMenu"] as? [[String: Any]] {
+                r.pdStageCount = menu.count
+                r.adapterStages = menu.compactMap { m in
+                    guard let mv = intValue(m["MaxVoltage"]), let ma = intValue(m["MaxCurrent"]) else { return nil }
+                    return "\(mv / 1000)V/\(String(format: "%g", Double(ma) / 1000))A"
+                }
+            }
         }
         return r
     }
