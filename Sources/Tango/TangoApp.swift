@@ -7,16 +7,30 @@ struct TangoApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
     var body: some Scene {
-        MenuBarExtra(
-            "Tango",
-            systemImage: awake.isOn ? "cup.and.saucer.fill" : "cup.and.saucer"
-        ) {
+        MenuBarExtra {
             MenuPanel()
+        } label: {
+            Image(nsImage: MenuBarGlyph.image)
         }
         .menuBarExtraStyle(.window)
         // 设置窗口由 SettingsWindowController 自管（见 SettingsWindow.swift），
         // 不用 SwiftUI Settings scene —— 其打开选择器在菜单栏应用里不可靠。
     }
+}
+
+/// 菜单栏 template 图标（黑色折叠丝带 T 剪影；NSImage 设 isTemplate，系统按明暗自动着色）
+enum MenuBarGlyph {
+    static let image: NSImage = {
+        let img = NSImage(named: "MenuBarIcon")
+            ?? NSImage(systemSymbolName: "cup.and.saucer", accessibilityDescription: "Tango")
+            ?? NSImage()
+        img.isTemplate = true
+        img.size = NSSize(width: 18, height: 18)
+        if ProcessInfo.processInfo.environment["TANGO_GLYPH_DEBUG"] == "1" {
+            FileHandle.standardError.write("glyph reps=\(img.representations.count) size=\(img.size) template=\(img.isTemplate)\n".data(using: .utf8)!)
+        }
+        return img
+    }()
 }
 
 /// 默认菜单栏应用；偏好切到 Dock 时改为 regular；启动各功能引擎

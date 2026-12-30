@@ -35,6 +35,9 @@ if [[ "$1" == "app" ]]; then
   if [[ -d Resources/Fonts ]]; then
     cp -R Resources/Fonts "$APP/Contents/Resources/Fonts"
   fi
+  if [[ -f Resources/MenuBarIcon.png ]]; then
+    cp Resources/MenuBarIcon.png Resources/MenuBarIcon@2x.png "$APP/Contents/Resources/"
+  fi
   cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
