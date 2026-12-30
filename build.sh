@@ -46,7 +46,12 @@ if [[ "$1" == "app" ]]; then
 </dict>
 </plist>
 PLIST
-  codesign --force --sign - "$APP"
+  # 优先用本地稳定签名身份（TCC 授权按证书指纹记忆，重建不失效）；没有则回退 ad-hoc
+  if security find-identity -p codesigning 2>/dev/null | grep -q "Tango Local Sign"; then
+    codesign --force --sign "Tango Local Sign" "$APP"
+  else
+    codesign --force --sign - "$APP"
+  fi
   echo "已打包: $APP (v${VERSION} build ${BUILD})"
 else
   echo "已编译: build/Tango（直接运行即进入菜单栏模式）"

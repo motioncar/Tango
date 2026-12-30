@@ -30,6 +30,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         runSnapshotIfRequested()
     }
 
+    func applicationDidBecomeActive(_ notification: Notification) {
+        ScreenshotCoordinator.shared.appDidBecomeActive()
+    }
+
     /// DESIGN.md §7 渲染自检钩子（仅环境变量开启时生效，正常启动零开销）：
     ///   TANGO_SNAPSHOT=/path/out.png   打开设置窗口 → 导出窗口内容 PNG → 退出
     ///   TANGO_SNAPSHOT_DARK=1          以暗色外观导出

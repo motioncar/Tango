@@ -92,13 +92,17 @@ final class ScreenshotCoordinator: NSObject {
     static let shared = ScreenshotCoordinator()
     private var overlays: [OverlayWindow] = []
     private var hiddenWindows: [NSWindow] = []
+    /// 因缺权限中断的截图请求：用户去系统设置授权后，回到 App 自动续上/提示重启
+    private var waitingForPermission = false
+    private var openedSettings = false
 
     var isEnabled: Bool { Prefs.shared.screenshotEnabled }
 
     func startRegionCapture() {
         guard isEnabled, overlays.isEmpty else { return }
-        guard CGPreflightScreenCaptureAccess() else {
-            CGRequestScreenCaptureAccess()
+        guard ScreenPermission.granted else {
+            waitingForPermission = true
+            ScreenPermission.request()
             showPermissionAlert()
             return
         }
@@ -225,13 +229,42 @@ final class ScreenshotCoordinator: NSObject {
     private func showPermissionAlert() {
         let a = NSAlert()
         a.messageText = "需要「屏幕录制」权限"
-        a.informativeText = "请在 系统设置 → 隐私与安全性 → 屏幕录制 中勾选 Tango，然后重新截取。"
+        a.informativeText = "在 系统设置 → 隐私与安全性 → 屏幕录制 中勾选 Tango。授权后必须重启 Tango 才会生效（macOS 规则）。\n如果列表里 Tango 已经是勾选状态：请先取消勾选再重新勾选，然后点「重启 Tango」。"
         a.addButton(withTitle: "打开系统设置")
+        a.addButton(withTitle: "重启 Tango")
         a.addButton(withTitle: "取消")
         NSApp.activate(ignoringOtherApps: true)
-        if a.runModal() == .alertFirstButtonReturn,
-           let url = URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?ScreenCapture") {
-            NSWorkspace.shared.open(url)
+        switch a.runModal() {
+        case .alertFirstButtonReturn:
+            openedSettings = true
+            ScreenPermission.openSettings()
+        case .alertSecondButtonReturn:
+            Relaunch.now()
+        default:
+            waitingForPermission = false
+        }
+    }
+
+    /// App 重新激活时调用（用户从系统设置切回来）：
+    /// 权限已生效 → 自动继续刚才那次截图；仍无效但已授权过 → 引导重启
+    func appDidBecomeActive() {
+        guard waitingForPermission, openedSettings else { return }
+        if ScreenPermission.granted {
+            waitingForPermission = false
+            openedSettings = false
+            startRegionCapture()
+            return
+        }
+        openedSettings = false
+        let a = NSAlert()
+        a.messageText = "授权后需要重启 Tango"
+        a.informativeText = "屏幕录制权限只对新启动的进程生效。如果你已在系统设置勾选了 Tango，请重启后重新截图；若列表里的 Tango 此前已勾选，请取消勾选再重新勾选后重启。"
+        a.addButton(withTitle: "重启 Tango")
+        a.addButton(withTitle: "稍后")
+        if a.runModal() == .alertFirstButtonReturn {
+            Relaunch.now()
+        } else {
+            waitingForPermission = false
         }
     }
 }

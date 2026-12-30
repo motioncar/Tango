@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 // 六个标签页视图（窗口 / Dock / 滚动 / 截屏 / 电源 / 通用），由 SettingsShell 的网格导航承载
@@ -123,10 +124,22 @@ struct ScrollTab: View {
 struct ScreenshotTab: View {
     @ObservedObject var prefs = Prefs.shared
     @ObservedObject var hotkey = HotkeyCenter.shared
+    @State private var screenGranted = ScreenPermission.granted
 
     var body: some View {
         Form {
             Section {
+                PrefRow(title: "屏幕录制权限", subtitle: screenGranted ? "已授权" : "未授权：在系统设置勾选后需重启 Tango 生效") {
+                    HStack(spacing: Space.sm) {
+                        Circle()
+                            .fill(screenGranted ? Color.green : Ink.accent)
+                            .frame(width: Icon.dotMd, height: Icon.dotMd)
+                        Button("系统设置") { ScreenPermission.openSettings() }
+                        if !screenGranted {
+                            Button("重启 Tango") { Relaunch.now() }
+                        }
+                    }
+                }
                 PrefRow(title: "截屏") {
                     Toggle("", isOn: $prefs.screenshotEnabled).labelsHidden()
                 }
@@ -176,6 +189,9 @@ struct ScreenshotTab: View {
             }
         }
         .formStyle(.grouped)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            screenGranted = ScreenPermission.granted
+        }
     }
 
     private func chooseFolder() {
