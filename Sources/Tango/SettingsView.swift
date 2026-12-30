@@ -13,6 +13,18 @@ enum LoginItem {
     }
 }
 
+/// Form 分组标题（橙色微型标签，统一品牌语气）
+struct SectionTitle: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text)
+            .font(Type.caption2.weight(.bold))
+            .tracking(Type.trackingLabel)
+            .foregroundStyle(Ink.accentText)
+    }
+}
+
 /// 右侧控件的设置行
 struct PrefRow<Trailing: View>: View {
     let title: String

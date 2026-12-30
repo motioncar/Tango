@@ -63,6 +63,12 @@ enum Type {
 /// 语义色：只在品牌强调上用自定义值，中性色全部走系统。
 enum Ink {
     static let accent = Brand.orange          // #F37021 主行动/选中/开关开启
+    /// 橙色文字专用（随明暗模式自适应：浅色用深橙、暗色用亮橙，保证小字号对比度）
+    static let accentText = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(red: 1.00, green: 0.56, blue: 0.28, alpha: 1)
+            : NSColor(red: 0.72, green: 0.29, blue: 0.02, alpha: 1)
+    })
     static let accentBG = Brand.orange.opacity(0.15) // 选中行/开关底色
     static let textPrimary = Color.primary
     static let textSecondary = Color.secondary

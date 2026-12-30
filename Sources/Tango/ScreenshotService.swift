@@ -107,8 +107,8 @@ final class ScreenshotCoordinator: NSObject {
             return
         }
         NSApp.activate(ignoringOtherApps: true)
-        // 先收起自家可见窗口，避免被拍进去
-        hiddenWindows = NSApp.windows.filter { $0.isVisible }
+        // 先收起自家可见窗口（只处理普通层级：设置窗/编辑器），避免被拍进去；菜单栏面板层不碰
+        hiddenWindows = NSApp.windows.filter { $0.isVisible && $0.level == .normal }
         hiddenWindows.forEach { $0.orderOut(nil) }
 
         Task { @MainActor in
@@ -284,6 +284,7 @@ final class OverlayWindow: NSWindow {
         isReleasedWhenClosed = false // Swift overlays 数组持有强引用，防 close 双重释放
         level = .screenSaver
         ignoresMouseEvents = false
+        acceptsMouseMovedEvents = true // 关键：不开启则收不到 mouseMoved，十字线/放大镜/窗口悬停高亮全部失效
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         // CG 全局坐标 → 本屏 flipped 局部坐标
         let mainHeight = CGDisplayBounds(CGMainDisplayID()).height
@@ -340,9 +341,28 @@ final class SelectionView: NSView {
         addCursorRect(bounds, cursor: .crosshair)
     }
 
+    private var tracking: NSTrackingArea?
+
+    /// 兜底：用 tracking area 确保 mouseMoved 一定送达（窗口级 acceptsMouseMovedEvents 同时开启）
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let t = tracking { removeTrackingArea(t) }
+        let t = NSTrackingArea(rect: bounds,
+                               options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                               owner: self, userInfo: nil)
+        addTrackingArea(t)
+        tracking = t
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         window?.makeFirstResponder(self)
+        window?.acceptsMouseMovedEvents = true
+    }
+
+    /// 当前屏 像素/点 的缩放比（Retina = 2）
+    private var pixelScale: CGFloat {
+        bounds.width > 0 ? CGFloat(frozenCG.width) / bounds.width : 1
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -354,8 +374,7 @@ final class SelectionView: NSView {
         // 3. 未拖拽时：悬停窗口高亮
         if dragStart == nil, let hi = hoverIndex, let t = targets[safe: hi] {
             frozenImage.draw(in: t.rect)
-            let accent = NSColor.controlAccentColor
-            accent.setStroke()
+            Brand.orangeNS.setStroke()
             let border = NSBezierPath(rect: t.rect.insetBy(dx: -1, dy: -1))
             border.lineWidth = 2.5
             border.stroke()
@@ -373,11 +392,12 @@ final class SelectionView: NSView {
         // 4. 拖拽选区：选区内画亮 + 边框 + 尺寸角标
         if !currentRect.isEmpty {
             frozenImage.draw(in: currentRect)
-            NSColor.white.setStroke()
+            Brand.orangeNS.setStroke()
             let border = NSBezierPath(rect: currentRect.insetBy(dx: -0.5, dy: -0.5))
-            border.lineWidth = 1.5
+            border.lineWidth = 2
             border.stroke()
-            let label = "\(Int(currentRect.width)) × \(Int(currentRect.height))"
+            let ps = pixelScale
+            let label = "\(Int((currentRect.width * ps).rounded())) × \(Int((currentRect.height * ps).rounded()))"
             let attrs: [NSAttributedString.Key: Any] = [
                 .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium),
                 .foregroundColor: NSColor.white,
@@ -394,7 +414,7 @@ final class SelectionView: NSView {
                 .font: NSFont.systemFont(ofSize: 15, weight: .medium),
                 .foregroundColor: NSColor.white,
             ]
-            let text = "拖拽选择区域 · 单击窗口截取该窗口 · Esc 取消"
+            let text = "拖拽选择区域 · 单击窗口截取该窗口 · 回车截全屏 · Esc 取消"
             let size = (text as NSString).size(withAttributes: attrs)
             let pt = NSPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2)
             NSColor.black.withAlphaComponent(0.5).setFill()
@@ -426,8 +446,14 @@ final class SelectionView: NSView {
 
     override func mouseDragged(with event: NSEvent) {
         guard let start = dragStart else { return }
-        let p = convert(event.locationInWindow, from: nil)
+        var p = convert(event.locationInWindow, from: nil)
         mousePt = p
+        if event.modifierFlags.contains(.shift) {
+            // Shift：约束为正方形（取长边）
+            let dx = p.x - start.x, dy = p.y - start.y
+            let side = max(abs(dx), abs(dy))
+            p = NSPoint(x: start.x + (dx >= 0 ? side : -side), y: start.y + (dy >= 0 ? side : -side))
+        }
         currentRect = CGRect(x: min(start.x, p.x), y: min(start.y, p.y),
                              width: abs(p.x - start.x), height: abs(p.y - start.y))
         needsDisplay = true
@@ -465,6 +491,16 @@ final class SelectionView: NSView {
         case 51: // Backspace 清空当前选区
             currentRect = .zero
             needsDisplay = true
+        case 123, 124, 125, 126: // 方向键微调选区（按住 Shift 每次 10pt）
+            guard !currentRect.isEmpty else { return }
+            let step: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
+            switch event.keyCode {
+            case 123: currentRect.origin.x -= step
+            case 124: currentRect.origin.x += step
+            case 125: currentRect.origin.y += step
+            default:  currentRect.origin.y -= step
+            }
+            needsDisplay = true
         default:
             super.keyDown(with: event)
         }
@@ -483,11 +519,11 @@ final class SelectionView: NSView {
         let scale = bounds.width > 0 ? CGFloat(frozenCG.width) / bounds.width : 1
         // 源像素中心
         let cx = mp.x * scale, cy = mp.y * scale
-        let srcRect = CGRect(x: cx - CGFloat(n) / 2 * scale, y: cy - CGFloat(n) / 2 * scale,
-                             width: CGFloat(n) * scale, height: CGFloat(n) * scale).integral
-        guard srcRect.minX >= 0, srcRect.minY >= 0,
-              srcRect.maxX <= CGFloat(frozenCG.width), srcRect.maxY <= CGFloat(frozenCG.height),
-              let crop = frozenCG.cropping(to: srcRect) else { return }
+        let side = CGFloat(n) * scale
+        let maxX = max(0, CGFloat(frozenCG.width) - side), maxY = max(0, CGFloat(frozenCG.height) - side)
+        let srcRect = CGRect(x: min(max(cx - side / 2, 0), maxX), y: min(max(cy - side / 2, 0), maxY),
+                             width: side, height: side).integral
+        guard srcRect.width > 0, srcRect.height > 0, let crop = frozenCG.cropping(to: srcRect) else { return }
         let img = NSImage(cgImage: crop, size: NSSize(width: box, height: box))
 
         // 位置：光标右下 20px，贴边翻到对侧

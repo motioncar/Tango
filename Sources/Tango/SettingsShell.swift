@@ -43,7 +43,7 @@ struct SettingsShell: View {
             HStack {
                 Spacer()
                 Brand.wordmark(10, weight: .medium)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Ink.accent.opacity(0.8))
                 Spacer()
             }
             .padding(.bottom, Space.xxs)
@@ -77,10 +77,18 @@ struct SettingsShell: View {
             Spacer()
         }
         .padding(Space.md)
+        .padding(.leading, Space.xs)
         .background(
             RoundedRectangle(cornerRadius: Radius.lg)
                 .fill(Ink.controlBG)
         )
+        .overlay(alignment: .leading) {
+            Capsule()
+                .fill(Ink.accent)
+                .frame(width: 3)
+                .padding(.vertical, Space.md)
+                .padding(.leading, Space.sm)
+        }
         .overlay(
             RoundedRectangle(cornerRadius: Radius.lg)
                 .strokeBorder(Ink.borderSubtle, lineWidth: Stroke.hairline)
@@ -92,7 +100,7 @@ struct SettingsShell: View {
         Text(text)
             .font(Type.caption2.weight(.bold))
             .tracking(Type.trackingLabel)
-            .foregroundStyle(Ink.textSecondary)
+            .foregroundStyle(Ink.accentText)
     }
 
     private func statusDot(_ label: String, _ on: Bool) -> some View {
@@ -128,7 +136,8 @@ struct SettingsShell: View {
         } label: {
             HStack {
                 Text(t.rawValue)
-                    .font(Type.callout.weight(.medium))
+                    .font(Type.callout.weight(selected ? .semibold : .medium))
+                    .foregroundStyle(selected ? Ink.accent : Ink.textPrimary)
                 Spacer()
                 Circle()
                     .fill(selected ? Ink.accent : Color.clear)
@@ -141,11 +150,11 @@ struct SettingsShell: View {
             .padding(.vertical, Space.sm)
             .background(
                 RoundedRectangle(cornerRadius: Radius.md)
-                    .fill(selected ? Ink.controlBG : Ink.windowBG)
+                    .fill(selected ? Ink.accentBG : Ink.windowBG)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: Radius.md)
-                    .strokeBorder(selected ? Ink.accent.opacity(0.6) : Color.clear, lineWidth: Stroke.hairline)
+                    .strokeBorder(selected ? Ink.accent : Color.clear, lineWidth: Stroke.regular)
             )
         }
         .buttonStyle(.plain)

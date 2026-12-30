@@ -197,7 +197,8 @@ final class AnnotationEditorController: NSObject, NSWindowDelegate {
             onSave: { [weak self] in self?.saveAndClose() },
             onCancel: { [weak self] in self?.close() }
         )
-        let size = NSSize(width: max(560, pt.width * zoom + 32), height: pt.height * zoom + 96)
+        // 最小宽度须容纳工具栏（工具分段 200 + 调色板 + 粗细分段 160 + 撤销/钉图/保存/关闭）
+        let size = NSSize(width: max(820, pt.width * zoom + 32), height: pt.height * zoom + 96)
         let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable],
                          backing: .buffered, defer: false)

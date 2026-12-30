@@ -10,7 +10,7 @@ struct WindowTab: View {
 
     var body: some View {
         Form {
-            Section {
+            Section(header: SectionTitle("WINDOW")) {
                 PrefRow(title: "摇动聚焦窗口", subtitle: "快速左右甩动鼠标，突出显示所指窗口，其余窗口短暂变暗。") {
                     Toggle("", isOn: $prefs.shakeFocus).labelsHidden()
                 }
@@ -58,7 +58,7 @@ struct DockTab: View {
 
     var body: some View {
         Form {
-            Section {
+            Section(header: SectionTitle("DOCK")) {
                 PrefRow(title: "点击 Dock 图标最小化") {
                     Toggle("", isOn: $prefs.dockClickMinimize).labelsHidden()
                 }
@@ -69,7 +69,7 @@ struct DockTab: View {
                     Toggle("", isOn: $prefs.showWindowlessApps).labelsHidden()
                 }
             }
-            Section("REVEAL") {
+            Section(header: SectionTitle("REVEAL")) {
                 TickSlider(prefs: prefs, title: "唤出延迟", keyPath: \.revealDelay,
                             labels: ["立即", "快", "系统默认", "慢", "最慢"])
                     .onChange(of: prefs.revealDelay) { _, _ in DockTweaks.applyReveal(delayIndex: prefs.revealDelay, animIndex: prefs.slideAnim) }
@@ -96,7 +96,7 @@ struct ScrollTab: View {
 
     var body: some View {
         Form {
-            Section {
+            Section(header: SectionTitle("SCROLL")) {
                 PrefRow(title: "平滑滚动", subtitle: "需要「输入监控」权限；首次开启会弹引导。") {
                     Toggle("", isOn: $prefs.smoothScroll).labelsHidden()
                 }
@@ -110,7 +110,7 @@ struct ScrollTab: View {
                     Toggle("", isOn: $prefs.reverseScroll).labelsHidden()
                 }
             }
-            Section("MODIFIERS") {
+            Section(header: SectionTitle("MODIFIERS")) {
                 ModifierPicker(prefs: prefs, title: "按住水平滚动", keyPath: \.horizontalModifier)
                 ModifierPicker(prefs: prefs, title: "按住精准滚动", keyPath: \.preciseModifier)
             }
@@ -128,7 +128,7 @@ struct ScreenshotTab: View {
 
     var body: some View {
         Form {
-            Section {
+            Section(header: SectionTitle("CAPTURE")) {
                 PrefRow(title: "屏幕录制权限", subtitle: screenGranted ? "已授权" : "未授权：在系统设置勾选后需重启 Tango 生效") {
                     HStack(spacing: Space.sm) {
                         Circle()
@@ -161,10 +161,10 @@ struct ScreenshotTab: View {
                 }
                 PrefRow(title: "立即截取", subtitle: "随时手动触发一次区域截图") {
                     Button("开始截取") {
-                        // 关闭设置窗口避免被冻结画面拍进去（重启后面板会恢复）
-                        NSApp.windows.filter { $0.isVisible }.forEach { $0.orderOut(nil) }
                         ScreenshotCoordinator.shared.startRegionCapture()
                     }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Ink.accent)
                 }
                 PrefRow(title: "截取后立即编辑") {
                     Toggle("", isOn: $prefs.editAfterShot).labelsHidden()
@@ -177,7 +177,7 @@ struct ScreenshotTab: View {
                     }
                 }
             }
-            Section("钉图关闭动画") {
+            Section(header: SectionTitle("钉图关闭动画")) {
                 PrefRow(title: "钉图关闭动画") {
                     Picker("", selection: $prefs.pinCloseAnim) {
                         Text("灰尘消散").tag(0)
@@ -216,7 +216,7 @@ struct PowerTab: View {
 
     var body: some View {
         Form {
-            Section("AWAKE") {
+            Section(header: SectionTitle("AWAKE")) {
                 PrefRow(title: "防休眠") {
                     Toggle("", isOn: $prefs.keepAwakeOn).labelsHidden()
                 }
@@ -254,7 +254,7 @@ struct PowerTab: View {
                     Text(err).foregroundStyle(.red)
                 }
             }
-            Section("BATTERY") {
+            Section(header: SectionTitle("BATTERY")) {
                 PrefRow(title: "当前充电上限", subtitle: "读取 SMC BCLM 键") {
                     Text(chargeCurrent.map { "\($0)%" } ?? "读取失败/不支持")
                         .monospacedDigit()
@@ -298,7 +298,7 @@ struct GeneralTab: View {
 
     var body: some View {
         Form {
-            Section("APP") {
+            Section(header: SectionTitle("APP")) {
                 PrefRow(title: "语言") {
                     Picker("", selection: $prefs.language) {
                         ForEach(Self.languages.indices, id: \.self) { Text(Self.languages[$0]).tag($0) }
@@ -336,7 +336,7 @@ struct GeneralTab: View {
                     }
                 }
             }
-            Section("UPDATE") {
+            Section(header: SectionTitle("UPDATE")) {
                 PrefRow(title: "自动检查更新") {
                     Toggle("", isOn: $prefs.autoUpdate).labelsHidden()
                 }

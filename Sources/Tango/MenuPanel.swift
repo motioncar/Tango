@@ -10,6 +10,7 @@ struct MenuPanel: View {
             // 头部：品牌字 + 状态点
             HStack {
                 Brand.wordmark(12)
+                    .foregroundStyle(Ink.accent)
                 Spacer()
                 Circle()
                     .fill(awake.isOn ? Ink.accent : Ink.dotOff)
@@ -19,7 +20,7 @@ struct MenuPanel: View {
             Divider()
 
             row(label: "打开 Tango") { openSettings() }
-            row(label: "截取屏幕", trailing: Text(prefs.screenshotKey).font(Type.caption).foregroundStyle(.secondary)) {
+            row(label: "截取屏幕", trailing: Text(prefs.screenshotKey).font(Type.caption.weight(.medium)).foregroundStyle(Ink.accent)) {
                 ScreenshotCoordinator.shared.startRegionCapture()
             }
 

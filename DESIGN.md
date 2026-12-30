@@ -108,7 +108,8 @@ Token 定义在 `Sources/Tango/DesignTokens.swift`。所有值为 4 的倍数：
 ## 6. 色彩（Color）
 
 - **强调色**：`Brand.orange` = `#F37021`（爱马仕橙）。语义：主行动、选中态、开关开启、进度。
-- **强调色弱背景**：`Brand.orange.opacity(0.15)`（选中行/开关底色）。
+- **强调色弱背景**：`Ink.accentBG` = `Brand.orange.opacity(0.15)`（选中标签底/开关底色）。
+- **橙色文字**：小字号橙色文字用 `Ink.accentText`（随明暗自适应，浅色深橙 / 暗色亮橙，保证对比度）；图形强调（圆点/边框/开关/滑块）继续用 `Ink.accent` = #F37021。
 - **语义中性色**：一律走系统 —— `.primary`（主文本）、`.secondary`（次文本）、`Color(nsColor: .windowBackgroundColor / controlBackgroundColor / underPageBackgroundColor)`（分层背景）。
 - **状态点**：开=`Ink.accent`，关=`Ink.dotOff`；弱描边/引导线=`Ink.borderSubtle`。
 - 不自定义 hex 中性色；暗色模式靠系统语义色自动适配，**所有新界面必须实测暗色**。
