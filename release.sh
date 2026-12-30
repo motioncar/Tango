@@ -59,10 +59,16 @@ if ! command -v gh >/dev/null 2>&1 || ! gh auth status >/dev/null 2>&1; then
   exit 0
 fi
 
-git push origin HEAD
-git push origin "$TAG"
+# 推送（网络不通时不报错退出：保留本地提交/tag/zip，稍后再推）
+if ! git push origin HEAD || ! git push origin "$TAG"; then
+  echo ""
+  echo "⚠️  推送 GitHub 失败（网络不通）。本地提交与 tag $TAG 已就绪，稍后执行："
+  echo "    git push origin HEAD v$VER"
+  echo "    gh release create $TAG $ZIP --title \"Tango $VER\" --notes \"$NOTES\""
+  exit 0
+fi
 gh release create "$TAG" "$ZIP" \
   --title "Tango $VER" \
   --notes "$NOTES" \
-  --notes "SHA-256: \`$SHASUM\`"
-echo "✅ 已发布: $(gh release view "$TAG" --json url -q .url)"
+  --notes "SHA-256: \`$SHASUM\`" 2>/dev/null || gh release upload "$TAG" "$ZIP" --clobber
+echo "✅ 已发布: $(gh release view "$TAG" --json url -q .url 2>/dev/null)"
