@@ -29,6 +29,9 @@ if [[ "$1" == "app" ]]; then
   rm -rf "$APP" 2>/dev/null || true
   mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
   cp build/Tango "$APP/Contents/MacOS/Tango"
+  if [[ -f Resources/AppIcon.icns ]]; then
+    cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+  fi
   cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -37,6 +40,7 @@ if [[ "$1" == "app" ]]; then
   <key>CFBundleExecutable</key><string>Tango</string>
   <key>CFBundleIdentifier</key><string>app.tango.Tango</string>
   <key>CFBundleName</key><string>Tango</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleVersion</key><string>${BUILD}</string>

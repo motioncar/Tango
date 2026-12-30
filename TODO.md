@@ -6,8 +6,9 @@
   - 做法：把字体与 OFL.txt 放进 `Resources/Fonts/`，`build.sh` 拷进 `Tango.app/Contents/Resources/Fonts/`，Info.plist 加 `ATSApplicationFontsPath = Fonts`；
   - 使用处：`Brand.wordmark()`、Hero 数字/STATUS 标签（`Font.custom("InstrumentSans", size:)`）。
   - 状态：字体文件尚未拷入仓库（等 UI 字体更新时一起做）。
-- [ ] **应用图标**：4 个概念方向已给用户（折带 T / 橙皮旋涡 / 探戈剪影 / 仪表盘指针），定稿后导出 1024 → `.icns` →
-      `Resources/AppIcon.icns` + Info.plist `CFBundleIconFile`。
+- [x] **应用图标**：采用用户提供的「橙色折叠 T」图标。已裁切透明边距（bbox 1199→920 居中到 1024）→
+      `Resources/AppIcon.icns` + `Resources/AppIcon-1024.png`，build.sh 已打包并写 `CFBundleIconFile=AppIcon`。
+      （备用：黑色丝带剪影 `t/黑色折叠丝带T图标.png` 可做菜单栏 template 图标，待定）
 - [ ] **音效工程**：外包给同事 —— 需求文档 + 参考图已打包在 `docs/sfx/`（`需求文档.md`、`参考-音效命名对照.md`、`参考图/`），等交付后接入 `SoundCenter`（P0 11 个：ui-click / switch-on/off / fader-step/tick / rotary-step / lever-throw / shot-shutter / key-copy / key-pin / key-save）。
 - [ ] **合盖助手（合盖保持唤醒 / 内建显示器保持点亮）& 充电上限**：需 root。方案待用户拍板：
       B = 管理员授权一次安装本地 LaunchDaemon helper（免费可行）；D = 先不做；A = Apple Developer ID + SMAppService。
