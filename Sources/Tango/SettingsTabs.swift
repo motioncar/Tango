@@ -97,57 +97,58 @@ struct PowerTab: View {
     @State private var chargeLimit: Double = 80
     @State private var chargeCurrent: Int?
     @State private var chargeMsg: String?
+    @State private var hasControlKey = ChargeLimit.controlKeyAvailable()
 
     var body: some View {
         Form {
             Section(header: SectionTitle("AWAKE")) {
-                PrefRow(title: "防休眠") {
+                PrefRow(title: "防休眠", subtitle: "开着时，Mac 不会自行进入睡眠。") {
                     Toggle("", isOn: $prefs.keepAwakeOn).labelsHidden()
                 }
                 .onChange(of: prefs.keepAwakeOn) { _, on in
                     KeepAwakeController.shared.setEnabled(on)
                 }
-                TickSlider(prefs: prefs, title: "时长", keyPath: \.awakeDuration,
-                           labels: Prefs.awakeDurationLabels)
-                    .onChange(of: prefs.awakeDuration) { _, _ in
-                        KeepAwakeController.shared.applyDuration()
-                    }
-                PrefRow(title: "屏幕保持常亮") {
+                SubRow {
+                    TickSlider(prefs: prefs, title: "时长", subtitle: "值守多久后自动结束。",
+                               keyPath: \.awakeDuration, labels: Prefs.awakeDurationLabels)
+                        .onChange(of: prefs.awakeDuration) { _, _ in
+                            KeepAwakeController.shared.applyDuration()
+                        }
+                }
+                PrefRow(title: "屏幕保持常亮", subtitle: "显示器保持唤醒状态。") {
                     Toggle("", isOn: $prefs.keepDisplayOn).labelsHidden()
                 }
                 .onChange(of: prefs.keepDisplayOn) { _, on in
                     KeepAwakeController.shared.applyDisplay()
                 }
-                PrefRow(title: "电量不足时自动停", subtitle: "电池供电且电量低于 10% 时自动结束防休眠") {
+                PrefRow(title: "电量不足时自动停", subtitle: "用电池且低于 10% 时结束，让睡眠保住电量。") {
                     Toggle("", isOn: $prefs.stopOnLowBattery).labelsHidden()
                 }
                 .onChange(of: prefs.stopOnLowBattery) { _, _ in
                     KeepAwakeController.shared.applyLowBattery()
                 }
-                PrefRow(title: "合盖后保持唤醒", subtitle: "需要合盖助手（规划中）") {
+                PrefRow(title: "合盖后保持唤醒", subtitle: "规划中：需要管理员授权的合盖助手。") {
                     Toggle("", isOn: .constant(false)).disabled(true)
                 }
-                PrefRow(title: "合盖后内建显示器保持点亮", subtitle: "需要合盖助手（规划中）") {
-                    Toggle("", isOn: .constant(false)).disabled(true)
-                }
-                if awake.isOn {
-                    LabeledContent("剩余时间") {
-                        Text(awake.remaining > 0
-                             ? "\(Int(awake.remaining) / 60) 分 \(Int(awake.remaining) % 60) 秒"
-                             : "不限时")
+                SubRow {
+                    PrefRow(title: "合盖后内建显示器保持点亮", subtitle: "规划中：随合盖助手一并提供。") {
+                        Toggle("", isOn: .constant(false)).disabled(true)
                     }
                 }
+                Text("仅在 Tango 运行期间有效，退出即恢复正常睡眠。")
+                    .font(Type.caption)
+                    .foregroundStyle(.secondary)
                 if let err = awake.lastError {
-                    Text(err).foregroundStyle(.red)
+                    Text(err).font(Type.caption).foregroundStyle(Ink.accentText)
                 }
             }
             Section(header: SectionTitle("BATTERY")) {
-                PrefRow(title: "当前充电上限", subtitle: "读取 SMC BCLM 键") {
+                PrefRow(title: "当前充电上限", subtitle: hasControlKey ? "读取 SMC BCLM 键" : "本机型没有 BCLM 键（Apple Silicon 充电控制键为 CHTE，需特权写入）") {
                     Text(chargeCurrent.map { "\($0)%" } ?? "读取失败/不支持")
                         .monospacedDigit()
                         .foregroundStyle(chargeCurrent == nil ? .secondary : .primary)
                 }
-                PrefRow(title: "设置充电上限", subtitle: "写入在部分机型需要特权通道（规划中）；仅对电池充电生效。") {
+                PrefRow(title: "设置充电上限", subtitle: "写入需要管理员权限（规划中）；仅对电池充电生效。") {
                     HStack {
                         Slider(value: $chargeLimit, in: 50...100, step: 5).frame(width: Layout.sliderNarrow)
                         Text("\(Int(chargeLimit))%").monospacedDigit().frame(width: Layout.numberField)
@@ -163,6 +164,7 @@ struct PowerTab: View {
         .onAppear {
             chargeCurrent = ChargeLimit.readCurrent()
             if let cur = chargeCurrent { chargeLimit = Double(cur) }
+            hasControlKey = ChargeLimit.controlKeyAvailable()
         }
     }
 
@@ -172,10 +174,11 @@ struct PowerTab: View {
             chargeCurrent = ChargeLimit.readCurrent() ?? Int(chargeLimit)
             chargeMsg = "已写入 \(Int(chargeLimit))%"
         } catch {
-            chargeMsg = "写入被拒绝：该机型需要特权通道（规划中）。"
+            chargeMsg = "写入被拒绝：该机型需要管理员权限（规划中）。"
         }
     }
 }
+
 
 // MARK: - Dock（REVEAL）
 

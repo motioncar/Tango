@@ -60,6 +60,21 @@ enum Type {
     static let trackingLabel: CGFloat = 1.5
 }
 
+/// 深色 STATUS 仪表盘（电源模式的倒计时/充电流头部）
+enum Hero {
+    static let bg = Color(red: 0.11, green: 0.11, blue: 0.12)
+    static let text = Color.white
+    static let dim = Color.white.opacity(0.58)
+    static let faint = Color.white.opacity(0.16)
+    static let digitBG = Color.white.opacity(0.08)
+    static let clockDigitWidth: CGFloat = 22
+    static let clockDigitHeight: CGFloat = 32
+    static let clockFont: Font = .system(size: 22, weight: .semibold, design: .rounded)
+    static let numberFont: Font = .system(size: 28, weight: .bold, design: .rounded)
+    static let nodeWidth: CGFloat = 132
+    static let dot: CGFloat = 5
+}
+
 /// 语义色：只在品牌强调上用自定义值，中性色全部走系统。
 enum Ink {
     static let accent = Brand.orange          // #F37021 主行动/选中/开关开启
