@@ -1,0 +1,22 @@
+# Tango — 待办 / 已定事项
+
+## 已定、待做
+
+- [ ] **品牌字体：沿用 Instrument Sans**（SIL OFL，参考产品随包 `Resources/Fonts/InstrumentSans.ttf` + `OFL.txt`）
+  - 做法：把字体与 OFL.txt 放进 `Resources/Fonts/`，`build.sh` 拷进 `Tango.app/Contents/Resources/Fonts/`，Info.plist 加 `ATSApplicationFontsPath = Fonts`；
+  - 使用处：`Brand.wordmark()`、Hero 数字/STATUS 标签（`Font.custom("InstrumentSans", size:)`）。
+  - 状态：字体文件尚未拷入仓库（等 UI 字体更新时一起做）。
+- [ ] **应用图标**：4 个概念方向已给用户（折带 T / 橙皮旋涡 / 探戈剪影 / 仪表盘指针），定稿后导出 1024 → `.icns` →
+      `Resources/AppIcon.icns` + Info.plist `CFBundleIconFile`。
+- [ ] **音效工程**：外包给同事 —— 需求文档 + 参考图已打包在 `docs/sfx/`（`需求文档.md`、`参考-音效命名对照.md`、`参考图/`），等交付后接入 `SoundCenter`（P0 11 个：ui-click / switch-on/off / fader-step/tick / rotary-step / lever-throw / shot-shutter / key-copy / key-pin / key-save）。
+- [ ] **合盖助手（合盖保持唤醒 / 内建显示器保持点亮）& 充电上限**：需 root。方案待用户拍板：
+      B = 管理员授权一次安装本地 LaunchDaemon helper（免费可行）；D = 先不做；A = Apple Developer ID + SMAppService。
+- [ ] 自动更新（Sparkle 或轻量检查）：未实现，「自动检查更新 / 有新版本时」目前仅保存偏好。
+- [ ] 多语言（7 语言）：`language` 偏好未生效。
+- [ ] GitHub 同步暂停中：远端 `motioncar/Tango` 停在 v1.1.0；本地已到 v1.4.0（`dist/Tango-1.4.0.zip`），网络恢复后补推。
+
+## 已完成（近况）
+
+- 截屏：选区/放大镜/像素级/标注编辑器/钉图/权限修复（v1.2.x）
+- 电源：SMC 80 字节层、PowerFlow 遥测、深色 STATUS 仪表盘（AWAKE 翻页钟 + 充电流 + 节点详情）、AUTOMATION 自动化（v1.3–1.4）
+- UI：HeroCard 网格/高光/阴影、标签按钮重做、自绘控件（IconModePicker / SoundKnob / ExitLever / TickSlider）
