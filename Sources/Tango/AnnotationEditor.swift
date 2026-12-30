@@ -132,9 +132,10 @@ enum ScreenshotSaver {
         image.draw(in: NSRect(origin: .zero, size: NSSize(width: ptW, height: ptH)))
         if !annotations.isEmpty {
             let s = CGFloat(pixW) / ptW
+            // 注意：NSGraphicsContext(bitmapImageRep:) 已按 rep.size 把点坐标自动映射到像素
+            // （1 点 = s 像素）。这里必须按点坐标直接画，不能再 scaleBy(s)——否则标注被放大一倍、错位。
             let cctx = ctx.cgContext
             cctx.saveGState()
-            cctx.scaleBy(x: s, y: s)
             for a in annotations {
                 Renderer.draw(a, source: cg, pixelScale: s, flipped: false, totalH: ptH)
             }
