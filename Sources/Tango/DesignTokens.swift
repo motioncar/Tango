@@ -22,7 +22,7 @@ enum Radius {
 
 enum Layout {
     static let settingsWidth: CGFloat = 640      // 设置窗口宽
-    static let settingsHeight: CGFloat = 700     // 设置窗口高（内容完整可见，无需滚动）
+    static let settingsHeight: CGFloat = 760     // 设置窗口高
     static let menuPanelWidth: CGFloat = 300     // 菜单栏面板宽
     static let controlFieldWidth: CGFloat = 220  // 滑块常规宽
     static let controlFieldNarrow: CGFloat = 90  // 快捷键/数字输入框
@@ -60,19 +60,25 @@ enum Type {
     static let trackingLabel: CGFloat = 1.5
 }
 
-/// 深色 STATUS 仪表盘（电源模式的倒计时/充电流头部）
+/// 深色 STATUS 仪表盘（顶部卡片）：网格底 + 翻页钟 + 充电流
 enum Hero {
-    static let bg = Color(red: 0.11, green: 0.11, blue: 0.12)
+    static let bg = Color(red: 0.105, green: 0.105, blue: 0.115)
     static let text = Color.white
-    static let dim = Color.white.opacity(0.58)
-    static let faint = Color.white.opacity(0.16)
-    static let digitBG = Color.white.opacity(0.08)
-    static let clockDigitWidth: CGFloat = 22
-    static let clockDigitHeight: CGFloat = 32
-    static let clockFont: Font = .system(size: 22, weight: .semibold, design: .rounded)
-    static let numberFont: Font = .system(size: 28, weight: .bold, design: .rounded)
-    static let nodeWidth: CGFloat = 132
+    static let dim = Color.white.opacity(0.55)
+    static let faint = Color.white.opacity(0.14)
+    static let border = Color.white.opacity(0.08)
+    static let gridLine = Color.white.opacity(0.045)
+    static let gridStep: CGFloat = 18
+    static let digitBGTop = Color.white.opacity(0.13)
+    static let digitBGBottom = Color.white.opacity(0.05)
+    static let clockDigitWidth: CGFloat = 30
+    static let clockDigitHeight: CGFloat = 44
+    static let colonWidth: CGFloat = 10
+    static let clockFont: Font = .system(size: 26, weight: .bold, design: .rounded)
+    static let numberFont: Font = .system(size: 30, weight: .bold, design: .rounded)
+    static let nodeWidth: CGFloat = 152
     static let dot: CGFloat = 5
+    static let flowDot: CGFloat = 4
 }
 
 /// 语义色：只在品牌强调上用自定义值，中性色全部走系统。

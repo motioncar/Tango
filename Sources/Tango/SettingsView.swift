@@ -21,7 +21,7 @@ struct SectionTitle: View {
         Text(text)
             .font(Type.caption2.weight(.bold))
             .tracking(Type.trackingLabel)
-            .foregroundStyle(Ink.accentText)
+            .foregroundStyle(Ink.textSecondary)
     }
 }
 

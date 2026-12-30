@@ -60,61 +60,29 @@ struct SettingsShell: View {
         }
     }
 
+    /// 其他模式的深色 STATUS 卡（与电源仪表盘同一材质：深色 + 细网格）
     private var statusCard: some View {
-        HStack(alignment: .top, spacing: Space.md) {
-            VStack(alignment: .leading, spacing: Space.sm) {
-                microLabel("CAPTURE")
+        HeroCard {
+            HStack(alignment: .top, spacing: Space.lg) {
                 VStack(alignment: .leading, spacing: Space.sm) {
-                    statusDot("截屏", prefs.screenshotEnabled)
-                    statusDot("截取后立即编辑", prefs.editAfterShot)
-                    statusDot("钉图关闭动画", true)
+                    HeroLabel("CAPTURE")
+                    VStack(alignment: .leading, spacing: Space.sm) {
+                        HeroDotRow(label: "截屏", on: prefs.screenshotEnabled)
+                        HeroDotRow(label: "截取后立即编辑", on: prefs.editAfterShot)
+                        HeroDotRow(label: "钉图关闭动画", on: true)
+                    }
                 }
-            }
-            Spacer()
-            VStack(alignment: .leading, spacing: Space.sm) {
-                microLabel("POWER")
+                Spacer()
                 VStack(alignment: .leading, spacing: Space.sm) {
-                    statusDot("防休眠", awake.isOn)
-                    statusDot("屏幕保持常亮", prefs.keepDisplayOn)
-                    statusDot("低电量自动停", prefs.stopOnLowBattery)
+                    HeroLabel("POWER")
+                    VStack(alignment: .leading, spacing: Space.sm) {
+                        HeroDotRow(label: "防休眠", on: awake.isOn)
+                        HeroDotRow(label: "屏幕保持常亮", on: prefs.keepDisplayOn)
+                        HeroDotRow(label: "低电量自动停", on: prefs.stopOnLowBattery)
+                    }
                 }
+                Spacer()
             }
-            Spacer()
-        }
-        .padding(Space.md)
-        .padding(.leading, Space.xs)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.lg)
-                .fill(Ink.controlBG)
-        )
-        .overlay(alignment: .leading) {
-            Capsule()
-                .fill(Ink.accent)
-                .frame(width: 3)
-                .padding(.vertical, Space.md)
-                .padding(.leading, Space.sm)
-        }
-        .overlay(
-            RoundedRectangle(cornerRadius: Radius.lg)
-                .strokeBorder(Ink.borderSubtle, lineWidth: Stroke.hairline)
-        )
-    }
-
-    private func microLabel(_ text: String) -> some View {
-        Text(text)
-            .font(Type.caption2.weight(.bold))
-            .tracking(Type.trackingLabel)
-            .foregroundStyle(Ink.accentText)
-    }
-
-    private func statusDot(_ label: String, _ on: Bool) -> some View {
-        HStack(spacing: Space.sm) {
-            Circle()
-                .fill(on ? Ink.accent : Ink.dotOff)
-                .frame(width: Icon.dotMd, height: Icon.dotMd)
-            Text(label)
-                .font(Type.caption)
-                .foregroundStyle(on ? Ink.textPrimary : Ink.textSecondary)
         }
     }
 
