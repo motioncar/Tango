@@ -1,0 +1,36 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Tango.app
+        run: ./build.sh app
+
+      - name: Package zip
+        run: |
+          mkdir -p dist
+          ditto -c -k --keepParent build/Tango.app "dist/Tango-${GITHUB_REF_NAME#v}.zip"
+
+      - name: Publish GitHub Release (idempotent)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # release.sh 已在本地创建过 Release 时，只补传/覆盖附件，不重复创建
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/*.zip --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/*.zip \
+              --title "Tango ${GITHUB_REF_NAME#v}" \
+              --generate-notes
+          fi
