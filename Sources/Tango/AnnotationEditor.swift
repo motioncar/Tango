@@ -92,8 +92,13 @@ enum Renderer {
                 .foregroundColor: a.color,
             ]
             let pt = flipPt(at, flipped: flipped, totalH: totalH)
-            let drawAt = flipped ? pt : NSPoint(x: pt.x, y: pt.y - fontSize)
-            (s as NSString).draw(at: drawAt, withAttributes: attrs)
+            if flipped {
+                (s as NSString).draw(at: pt, withAttributes: attrs) // 画布：at 即文本框左上角
+            } else {
+                // 导出：NSString.draw(at:) 以左下角为原点，减去真实文本高度才能和画布左上角对齐
+                let h = (s as NSString).size(withAttributes: attrs).height
+                (s as NSString).draw(at: NSPoint(x: pt.x, y: pt.y - h), withAttributes: attrs)
+            }
         }
     }
 
@@ -152,8 +157,15 @@ enum ScreenshotSaver {
               let png = rep.representation(using: .png, properties: [:]) else { return nil }
         let df = DateFormatter()
         df.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
-        let name = "Tango \(df.string(from: Date())).png"
-        let url = URL(fileURLWithPath: Prefs.shared.saveFolder).appendingPathComponent(name)
+        let base = "Tango \(df.string(from: Date()))"
+        let folder = Prefs.shared.saveFolder
+        try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        var url = URL(fileURLWithPath: folder).appendingPathComponent(base + ".png")
+        var n = 2
+        while FileManager.default.fileExists(atPath: url.path) {
+            url = URL(fileURLWithPath: folder).appendingPathComponent("\(base) (\(n)).png")
+            n += 1
+        }
         do {
             try png.write(to: url)
         } catch {
@@ -385,6 +397,7 @@ final class AnnotationCanvasView: NSView, NSTextFieldDelegate {
     private var livePen: [NSPoint] = []
     private var liveEnd: NSPoint?
     private var textField: NSTextField?
+    private var textAnchor: NSPoint = .zero
 
     init(model: EditorModel, zoom: CGFloat) {
         self.model = model
@@ -415,9 +428,14 @@ final class AnnotationCanvasView: NSView, NSTextFieldDelegate {
         let color = model.color
         let w = model.strokeWidth
         switch model.tool {
-        case .rect, .mosaic:
+        case .rect:
             if !liveRect.isEmpty {
                 Renderer.draw(Annotation(shape: .rect(liveRect), color: color, width: w),
+                              source: model.cg, pixelScale: model.pixelScale, flipped: true, totalH: totalH)
+            }
+        case .mosaic:
+            if !liveRect.isEmpty {
+                Renderer.draw(Annotation(shape: .mosaic(liveRect), color: color, width: w),
                               source: model.cg, pixelScale: model.pixelScale, flipped: true, totalH: totalH)
             }
         case .arrow:
@@ -503,7 +521,8 @@ final class AnnotationCanvasView: NSView, NSTextFieldDelegate {
 
     private func beginTextInput(at ip: NSPoint) {
         commitTextInput()
-        let f = NSTextField(frame: NSRect(x: ip.x * zoom, y: ip.y * zoom - 4, width: 220, height: 28))
+        textAnchor = ip
+        let f = NSTextField(frame: NSRect(x: ip.x * zoom, y: ip.y * zoom, width: 220, height: 28))
         f.font = NSFont.systemFont(ofSize: max(14, model.strokeWidth * 4), weight: .medium)
         f.textColor = model.color
         f.backgroundColor = NSColor.black.withAlphaComponent(0.35)
@@ -523,10 +542,8 @@ final class AnnotationCanvasView: NSView, NSTextFieldDelegate {
     private func commitTextInput() {
         guard let f = textField else { return }
         if !f.stringValue.isEmpty {
-            let fontSize = max(12, model.strokeWidth * 4)
-            let pt = NSPoint(x: f.frame.minX / zoom, y: (f.frame.minY + 8) / zoom)
             model.annotations.append(
-                Annotation(shape: .text(f.stringValue, pt), color: model.color, width: fontSize / 4)
+                Annotation(shape: .text(f.stringValue, textAnchor), color: model.color, width: model.strokeWidth)
             )
         }
         f.removeFromSuperview()

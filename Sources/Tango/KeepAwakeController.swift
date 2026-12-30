@@ -21,6 +21,9 @@ final class KeepAwakeController: ObservableObject {
     init() {
         if ProcessInfo.processInfo.environment["TANGO_AUTOSTART"] == "1" {
             setEnabled(true)
+        } else if Prefs.shared.keepAwakeOn {
+            // 上次退出时防休眠是开的：启动后恢复运行，避免"开关显示开、断言却没生效"
+            start()
         }
     }
 
@@ -41,6 +44,17 @@ final class KeepAwakeController: ObservableObject {
     /// 屏幕常亮断言变化
     func applyDisplay() {
         if isOn { updateDisplay(Prefs.shared.keepDisplayOn) }
+    }
+
+    /// 低电量自动停开关变化：运行中也要立即生效（之前只在 start() 时创建定时器）
+    func applyLowBattery() {
+        batteryTimer?.invalidate()
+        batteryTimer = nil
+        guard isOn, Prefs.shared.stopOnLowBattery else { return }
+        batteryTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+            self?.checkBattery()
+        }
+        checkBattery()
     }
 
     // MARK: - 内部实现
@@ -136,7 +150,7 @@ final class KeepAwakeController: ObservableObject {
 
     // MARK: - 电量
 
-    /// 当前是否为「电池供电且电量低于 20%」
+    /// 当前是否为「电池供电且电量低于 10%」
     private func batteryIsLow() -> Bool {
         guard let blob = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let list = IOPSCopyPowerSourcesList(blob)?.takeRetainedValue() as? [CFString] else { return false }
@@ -148,7 +162,7 @@ final class KeepAwakeController: ObservableObject {
                 let cur = desc[kIOPSCurrentCapacityKey as String] as? Int ?? 100
                 let max = desc[kIOPSMaxCapacityKey as String] as? Int ?? 100
                 guard max > 0 else { continue }
-                return Double(cur) / Double(max) < 0.2
+                return Double(cur) / Double(max) < 0.1
             }
         }
         return false
