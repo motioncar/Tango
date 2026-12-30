@@ -90,13 +90,14 @@ struct ModifierPicker: View {
 
     var body: some View {
         PrefRow(title: title) {
-            Picker(title, selection: Binding(
+            Picker("", selection: Binding(
                 get: { prefs[keyPath: keyPath] },
                 set: { prefs[keyPath: keyPath] = $0 }
             )) {
                 ForEach(Self.options.indices, id: \.self) { Text(Self.options[$0]).tag($0) }
             }
             .pickerStyle(.segmented)
+            .labelsHidden()
             .frame(width: Layout.pickerWide)
         }
     }

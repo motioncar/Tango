@@ -38,9 +38,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if ProcessInfo.processInfo.environment["TANGO_SNAPSHOT_DARK"] == "1" {
             NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
         }
+        let isPanel = ProcessInfo.processInfo.environment["TANGO_SNAPSHOT_PANEL"] == "1"
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-            SettingsWindowController.shared.show()
+            if isPanel {
+                // 菜单栏面板快照：用临时窗口承载 MenuPanel（菜单栏面板本身需点击才存在）
+                let pw = NSWindow(contentRect: NSRect(x: 200, y: 200, width: Layout.menuPanelWidth, height: 380),
+                                  styleMask: [.borderless], backing: .buffered, defer: false)
+                pw.isReleasedWhenClosed = false
+                pw.contentView = NSHostingView(rootView: MenuPanel())
+                pw.orderFrontRegardless()
+                Snapshot.take(pw, to: path)
+            } else {
+                SettingsWindowController.shared.show()
+            }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                if isPanel { return }
                 guard let w = SettingsWindowController.shared.window,
                       let v = w.contentView,
                       let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { exit(2) }
@@ -49,6 +61,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 try? png.write(to: URL(fileURLWithPath: path))
                 exit(0)
             }
+        }
+    }
+}
+
+/// 自检快照助手
+enum Snapshot {
+    static func take(_ w: NSWindow, to path: String) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            guard let v = w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { exit(2) }
+            v.cacheDisplay(in: v.bounds, to: rep)
+            guard let png = rep.representation(using: .png, properties: [:]) else { exit(2) }
+            try? png.write(to: URL(fileURLWithPath: path))
+            exit(0)
         }
     }
 }

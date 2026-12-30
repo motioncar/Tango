@@ -29,9 +29,9 @@ struct MenuPanel: View {
             HStack(spacing: Space.xs) {
                 Text("窗口与 Dock")
                 Spacer()
-                ForEach(0..<3, id: \.self) { i in
+                ForEach(0..<2, id: \.self) { i in
                     Circle()
-                        .fill([prefs.shakeFocus, prefs.cmdTabPreview, prefs.dockWindowPreview][i]
+                        .fill([prefs.shakeFocus, prefs.revealDelay != 2 || prefs.slideAnim != 2][i]
                               ? Ink.accent : Ink.dotOff)
                         .frame(width: Icon.dotSm, height: Icon.dotSm)
                 }

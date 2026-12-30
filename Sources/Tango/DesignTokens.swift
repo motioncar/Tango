@@ -22,7 +22,7 @@ enum Radius {
 
 enum Layout {
     static let settingsWidth: CGFloat = 640      // 设置窗口宽
-    static let settingsHeight: CGFloat = 620     // 设置窗口高
+    static let settingsHeight: CGFloat = 700     // 设置窗口高（内容完整可见，无需滚动）
     static let menuPanelWidth: CGFloat = 300     // 菜单栏面板宽
     static let controlFieldWidth: CGFloat = 220  // 滑块常规宽
     static let controlFieldNarrow: CGFloat = 90  // 快捷键/数字输入框

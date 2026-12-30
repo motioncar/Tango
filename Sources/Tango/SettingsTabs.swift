@@ -16,20 +16,20 @@ struct WindowTab: View {
                 .onChange(of: prefs.shakeFocus) { _, on in
                     ShakeFocusController.shared.setEnabled(on)
                 }
-                PrefRow(title: "按住 ⌘Tab 时预览选中应用的窗口，松开 ⌘ 再点击缩略图即可切换。") {
+                PrefRow(title: "⌘Tab 窗口预览", subtitle: "按住 ⌘Tab 时预览选中应用的窗口，松开 ⌘ 再点击缩略图即可切换。即将推出。") {
                     Toggle("", isOn: $prefs.cmdTabPreview).labelsHidden()
                 }
-                PrefRow(title: "在调度中心里，⌘W 关闭鼠标所指的窗口，⌥M 最小化。") {
+                PrefRow(title: "调度中心快捷操作", subtitle: "在调度中心里，⌘W 关闭鼠标所指的窗口，⌥M 最小化。即将推出。") {
                     Toggle("", isOn: $prefs.missionControlClose).labelsHidden()
                 }
-                PrefRow(title: "鼠标悬停在缩略图上时，显示在左上角。") {
+                PrefRow(title: "缩略图信息显示在左上角", subtitle: "鼠标悬停在缩略图上时，信息显示在左上角。即将推出。") {
                     Toggle("", isOn: $prefs.hoverThumbnailTopLeft).labelsHidden()
                 }
-                PrefRow(title: "按下快捷键隐藏当前桌面上的所有可见窗口。") {
+                PrefRow(title: "隐藏当前桌面的所有窗口", subtitle: "按下快捷键隐藏当前桌面上的所有可见窗口。即将推出。") {
                     Toggle("", isOn: $prefs.hideAllWindowsHotkey).labelsHidden()
                 }
                 SubRow {
-                    PrefRow(title: "快捷键", subtitle: "窗口模块将在 M3 接入。") {
+                    PrefRow(title: "快捷键") {
                         TextField("", text: $prefs.hideAllWindowsKey)
                             .frame(width: Layout.controlFieldNarrow)
                             .multilineTextAlignment(.center)

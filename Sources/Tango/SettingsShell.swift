@@ -4,11 +4,24 @@ import SwiftUI
 struct SettingsShell: View {
     @ObservedObject var prefs = Prefs.shared
     @ObservedObject var awake = KeepAwakeController.shared
-    @State private var tab: Tab = .window
+    @State private var tab: Tab = Tab.initialTab
 
     enum Tab: String, CaseIterable {
         case window = "窗口", dock = "Dock", scroll = "滚动"
         case screenshot = "截屏", power = "电源", general = "通用"
+
+        /// DESIGN.md §7 自检快照用：TANGO_SNAPSHOT_TAB=power 直接打开对应标签页
+        static var initialTab: Tab {
+            switch ProcessInfo.processInfo.environment["TANGO_SNAPSHOT_TAB"]?.lowercased() {
+            case "window": return .window
+            case "dock": return .dock
+            case "scroll": return .scroll
+            case "screenshot": return .screenshot
+            case "power": return .power
+            case "general": return .general
+            default: return .window
+            }
+        }
     }
 
     var body: some View {
@@ -48,16 +61,16 @@ struct SettingsShell: View {
                 microLabel("STATUS")
                 VStack(alignment: .leading, spacing: Space.sm) {
                     statusDot("摇动聚焦", prefs.shakeFocus)
-                    statusDot("⌘Tab 预览", prefs.cmdTabPreview)
-                    statusDot("隐藏所有窗口", prefs.hideAllWindowsHotkey)
+                    statusDot("平滑滚动", prefs.smoothScroll)
+                    statusDot("反转滚动", prefs.reverseScroll)
                 }
             }
             Spacer()
             VStack(alignment: .leading, spacing: Space.sm) {
                 microLabel("MODULE")
                 VStack(alignment: .leading, spacing: Space.sm) {
-                    statusDot("平滑滚动", prefs.smoothScroll)
                     statusDot("防休眠", awake.isOn)
+                    statusDot("屏幕常亮", prefs.keepDisplayOn)
                     statusDot("截屏", prefs.screenshotEnabled)
                 }
             }
