@@ -1,25 +1,23 @@
 import SwiftUI
 
-/// 设置窗口壳：STATUS 总览卡 + 2×3 网格标签 + 内容区 + 品牌底字
+/// 设置窗口壳：STATUS 总览卡 + 网格标签 + 内容区 + 品牌底字
+/// 范围收敛后的四个模式：截屏 / 电源 / Dock / 通用
 struct SettingsShell: View {
     @ObservedObject var prefs = Prefs.shared
     @ObservedObject var awake = KeepAwakeController.shared
     @State private var tab: Tab = Tab.initialTab
 
     enum Tab: String, CaseIterable {
-        case window = "窗口", dock = "Dock", scroll = "滚动"
-        case screenshot = "截屏", power = "电源", general = "通用"
+        case screenshot = "截屏", power = "电源", dock = "Dock", general = "通用"
 
         /// DESIGN.md §7 自检快照用：TANGO_SNAPSHOT_TAB=power 直接打开对应标签页
         static var initialTab: Tab {
             switch ProcessInfo.processInfo.environment["TANGO_SNAPSHOT_TAB"]?.lowercased() {
-            case "window": return .window
-            case "dock": return .dock
-            case "scroll": return .scroll
             case "screenshot": return .screenshot
             case "power": return .power
+            case "dock": return .dock
             case "general": return .general
-            default: return .window
+            default: return .screenshot
             }
         }
     }
@@ -31,11 +29,9 @@ struct SettingsShell: View {
             Divider()
             Group {
                 switch tab {
-                case .window: WindowTab()
-                case .dock: DockTab()
-                case .scroll: ScrollTab()
                 case .screenshot: ScreenshotTab()
                 case .power: PowerTab()
+                case .dock: DockTab()
                 case .general: GeneralTab()
                 }
             }
@@ -58,20 +54,20 @@ struct SettingsShell: View {
     private var statusCard: some View {
         HStack(alignment: .top, spacing: Space.md) {
             VStack(alignment: .leading, spacing: Space.sm) {
-                microLabel("STATUS")
+                microLabel("CAPTURE")
                 VStack(alignment: .leading, spacing: Space.sm) {
-                    statusDot("摇动聚焦", prefs.shakeFocus)
-                    statusDot("平滑滚动", prefs.smoothScroll)
-                    statusDot("反转滚动", prefs.reverseScroll)
+                    statusDot("截屏", prefs.screenshotEnabled)
+                    statusDot("截取后立即编辑", prefs.editAfterShot)
+                    statusDot("钉图关闭动画", true)
                 }
             }
             Spacer()
             VStack(alignment: .leading, spacing: Space.sm) {
-                microLabel("MODULE")
+                microLabel("POWER")
                 VStack(alignment: .leading, spacing: Space.sm) {
                     statusDot("防休眠", awake.isOn)
-                    statusDot("屏幕常亮", prefs.keepDisplayOn)
-                    statusDot("截屏", prefs.screenshotEnabled)
+                    statusDot("屏幕保持常亮", prefs.keepDisplayOn)
+                    statusDot("低电量自动停", prefs.stopOnLowBattery)
                 }
             }
             Spacer()
@@ -95,7 +91,6 @@ struct SettingsShell: View {
         )
     }
 
-    /// 卡片上的微型分栏标题（STATUS / MODULE）
     private func microLabel(_ text: String) -> some View {
         Text(text)
             .font(Type.caption2.weight(.bold))
@@ -114,14 +109,14 @@ struct SettingsShell: View {
         }
     }
 
-    // MARK: 2×3 标签网格
+    // MARK: 2×2 标签网格
 
     private var tabGrid: some View {
         VStack(spacing: Space.sm) {
             ForEach(0..<2, id: \.self) { row in
                 HStack(spacing: Space.sm) {
-                    ForEach(0..<3, id: \.self) { col in
-                        let t = Tab.allCases[row * 3 + col]
+                    ForEach(0..<2, id: \.self) { col in
+                        let t = Tab.allCases[row * 2 + col]
                         tabButton(t)
                     }
                 }
@@ -137,7 +132,7 @@ struct SettingsShell: View {
             HStack {
                 Text(t.rawValue)
                     .font(Type.callout.weight(selected ? .semibold : .medium))
-                    .foregroundStyle(selected ? Ink.accent : Ink.textPrimary)
+                    .foregroundStyle(selected ? Ink.accentText : Ink.textPrimary)
                 Spacer()
                 Circle()
                     .fill(selected ? Ink.accent : Color.clear)
