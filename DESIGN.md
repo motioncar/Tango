@@ -105,6 +105,10 @@ Token 定义在 `Sources/Tango/DesignTokens.swift`。所有值为 4 的倍数：
 
 **禁止**用手写 `.system(size:)` 去造常规字号；只有品牌 wordmark、图标等特殊场景才用固定 size（沿用 `Brand.wordmark`）。
 
+## 5.5 深色仪表盘（Hero，电源模式头部）
+
+`DesignTokens.swift` 的 `enum Hero`：`Hero.bg`（深色卡底 #1C1C1F）、`Hero.text / dim / faint`（白字三级）、`Hero.digitBG`（数字/节点底）、`Hero.clockFont / numberFont`（等宽数字字体）、`Hero.clockDigitWidth/Height`（翻页钟格）、`Hero.nodeWidth`（系统/电池节点宽）、`Hero.dot`（状态点）。只用于 电源模式 的 STATUS 仪表盘（`PowerHero`），其他模式继续用系统语义色的通用 STATUS 卡。
+
 ## 6. 色彩（Color）
 
 - **强调色**：`Brand.orange` = `#F37021`（爱马仕橙）。语义：主行动、选中态、开关开启、进度。

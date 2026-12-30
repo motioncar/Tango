@@ -50,12 +50,13 @@ struct PrefRow<Trailing: View>: View {
 struct TickSlider: View {
     @ObservedObject var prefs: Prefs
     let title: String
+    var subtitle: String? = nil
     let keyPath: ReferenceWritableKeyPath<Prefs, Int>
     let labels: [String]
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            PrefRow(title: title) {
+            PrefRow(title: title, subtitle: subtitle) {
                 Slider(
                     value: Binding(
                         get: { Double(prefs[keyPath: keyPath]) },

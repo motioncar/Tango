@@ -24,7 +24,7 @@ struct SettingsShell: View {
 
     var body: some View {
         VStack(spacing: Space.md) {
-            statusCard
+            header
             tabGrid
             Divider()
             Group {
@@ -50,6 +50,15 @@ struct SettingsShell: View {
     }
 
     // MARK: STATUS 卡片
+
+    /// 电源模式用深色仪表盘（AWAKE 倒计时 + 充电流），其余模式用通用状态卡
+    @ViewBuilder private var header: some View {
+        if tab == .power {
+            PowerHero()
+        } else {
+            statusCard
+        }
+    }
 
     private var statusCard: some View {
         HStack(alignment: .top, spacing: Space.md) {
